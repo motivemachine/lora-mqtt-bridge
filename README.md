@@ -46,8 +46,39 @@ git push -u origin main
 Authenticate using your configured Git credential manager or a Gitea token
 when prompted. Do not embed a token in the URL or commit credentials.
 
-## Next work
+## Project TODO
 
-Confirm the radio module and pin wiring, add a nonblocking radio transport,
-implement gate v2 decoding, then Wi-Fi/MQTT with gateway availability and
-Home Assistant discovery. Keep the existing controller's local protections intact.
+Keep this checklist updated as project decisions are confirmed and work is
+completed. Checked items record completed decisions or deliverables.
+
+### Hardware
+
+- [x] Select Seeed Studio XIAO ESP32-C6 as the controller for both versions.
+- [x] Select Ai-Thinker Ra-02 as the 433-band radio module.
+- [ ] Select the 915 MHz radio module and confirm the devices/protocol it will support.
+- [ ] Confirm radio wiring, GPIO assignments, power requirements and antenna connections.
+- [ ] Produce the KiCad schematic for the 433-band board.
+- [ ] Produce the KiCad PCB layout for the 433-band board.
+- [ ] Produce the KiCad schematic for the 915 MHz board.
+- [ ] Produce the KiCad PCB layout for the 915 MHz board.
+- [ ] Assemble and bring up both board versions.
+
+The 433-band gate configuration currently uses **430 MHz** to match the supplied
+gate firmware; the board's band name does not specify its exact operating frequency.
+
+### Firmware and Home Assistant
+
+- [x] Create shared firmware scaffold with separate 433-band and 915 MHz build configurations.
+- [ ] Verify both PlatformIO builds and USB flashing on the XIAO ESP32-C6.
+- [ ] Implement nonblocking radio transport for the selected modules.
+- [ ] Implement and validate gate v2 packet decoding and command encoding.
+- [ ] Implement Wi-Fi and MQTT connectivity, unique gateway identities and availability.
+- [ ] Map readable MQTT commands to device-specific LoRa packets on the ESP32.
+- [ ] Add Home Assistant discovery and state reporting that distinguishes inferred gate position.
+- [ ] Reject malformed/unsupported commands and prevent retained or queued motion commands from replaying after reconnect.
+- [ ] Validate end-to-end gate operation while preserving the controller's local protections.
+- [ ] Add the 915 MHz device protocol handler once its intended devices are confirmed.
+
+### Later
+
+- [ ] Add OTA firmware update configuration and support, including authenticated updates and recovery from failed updates. Deferred until much later, after basic bridge operation is working.
