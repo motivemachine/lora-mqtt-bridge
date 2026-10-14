@@ -1,0 +1,8 @@
+.pio/
+.vscode/*
+!.vscode/extensions.json
+include/secrets.h
+sdkconfig
+sdkconfig.gateway_*
+build/
+.DS_Store
