@@ -6,3 +6,6 @@ sdkconfig
 sdkconfig.gateway_*
 build/
 .DS_Store
+
+# KiCad temporary lock files
+~*.lck

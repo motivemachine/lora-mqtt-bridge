@@ -57,8 +57,8 @@ completed. Checked items record completed decisions or deliverables.
 - [x] Select Ai-Thinker Ra-02 as the 433-band radio module.
 - [ ] Select the 915 MHz radio module and confirm the devices/protocol it will support.
 - [ ] Confirm radio wiring, GPIO assignments, power requirements and antenna connections.
-- [ ] Produce the KiCad schematic for the 433-band board.
-- [ ] Produce the KiCad PCB layout for the 433-band board.
+- [x] Add initial KiCad schematic for the 433-band board; review corrections remain.
+- [ ] Complete the 433-band KiCad PCB layout (initial work-in-progress layout committed).
 - [ ] Produce the KiCad schematic for the 915 MHz board.
 - [ ] Produce the KiCad PCB layout for the 915 MHz board.
 - [ ] Assemble and bring up both board versions.
@@ -83,3 +83,9 @@ gate firmware; the board's band name does not specify its exact operating freque
 
 - [ ] Add OTA firmware update configuration and support, including authenticated updates and recovery from failed updates. Deferred until much later, after basic bridge operation is working.
 - [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
+
+## Hardware designs
+
+The [433-band KiCad project](hardware/433/README.md) includes the initial schematic
+and work-in-progress PCB. See its [electrical review](hardware/433/review/review.md)
+for issues to resolve before fabrication. The 915 MHz design is pending.
