@@ -79,6 +79,7 @@ gate firmware; the board's band name does not specify its exact operating freque
 - [ ] Validate end-to-end gate operation while preserving the controller's local protections.
 - [ ] Add the 915 MHz device protocol handler once its intended devices are confirmed.
 
-### Later
+### Much later
 
 - [ ] Add OTA firmware update configuration and support, including authenticated updates and recovery from failed updates. Deferred until much later, after basic bridge operation is working.
+- [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
