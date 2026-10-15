@@ -19,32 +19,38 @@ pio run -e gateway_433 -t upload
 pio device monitor -b 115200
 ```
 
-This scaffold uses ESP-IDF C++ with the official PlatformIO Espressif platform.
-It is not Arduino framework code. The shared source currently logs its selected
-configuration only. Wi-Fi, MQTT discovery, LoRa drivers, packet parsing,
-authentication and command handling are not implemented; no radio transmission occurs.
+This first pass uses ESP-IDF C++ on the XIAO ESP32-C6. The `gateway_433`
+build implements Wi-Fi/MQTT commands and polling SPI I/O for the Ai-Thinker
+Ra-02. `gateway_915` builds a Wi-Fi/MQTT placeholder with RF disabled until
+its module and device protocol are selected. A project-local board profile
+and pinned PlatformIO/CMake packages support reproducible ESP32 builds.
 
-`gateway_433` deliberately selects **430000000 Hz** to match the supplied gate
-controller v2 firmware. The environment name describes the module band, not the
-exact operating frequency. `gateway_915` is reserved for a future custom LoRa
-gateway and does not implement Meshtastic.
+Copy `include/secrets.example.h` to ignored `include/secrets.h`, then set your
+Wi-Fi and broker credentials. Without configured credentials the bridge logs
+an instruction and does not connect. USB flashing is manual; OTA remains deferred.
 
-See `docs/` for hardware, MQTT and gate compatibility notes. Keep credentials
-in ignored `include/secrets.h`, copied from `include/secrets.example.h`.
+`gateway_433` deliberately uses **430000000 Hz**, matching the supplied gate
+controller; 433 is the module-band label, not the exact operating frequency.
+SPI pins follow the initial hardware: GPIO19 SCK, GPIO20 MISO, GPIO18 MOSI,
+GPIO23 NSS and GPIO22 radio reset. DIO0 is not required by this polling driver.
+
+- [MQTT topics and Home Assistant setup](docs/mqtt-topics.md)
+- [Home Assistant package example](docs/home-assistant/gate-package.yaml)
+- [Gate protocol and hourly health packets](docs/radio-protocol.md)
+- [Updated Pro Micro gate firmware](gate/README.md)
+- [Validation and bench checklist](docs/validation.md)
+
+The original uploaded gate source remains unchanged in `reference/`. The
+updated gate project in `gate/` adds battery telemetry and hourly check-ins;
+build it separately with `pio run -d gate`. Numeric battery readings require
+that updated gate firmware. Position is inferred, never sensor-confirmed.
+No hardware has been flashed or actuators exercised by this implementation.
 
 ## Git and Gitea
 
-The delivered local project is already initialized on branch `main` with a
-first commit. Create an empty Gitea repository named `lora-mqtt-bridge` without
-adding a README, license or gitignore. Then, from this folder:
-
-```sh
-git remote add origin http://localhost:3000/YOUR_USERNAME/lora-mqtt-bridge.git
-git push -u origin main
-```
-
-Authenticate using your configured Git credential manager or a Gitea token
-when prompted. Do not embed a token in the URL or commit credentials.
+The project is tracked on `main` at
+[cale/LoRa-MQTT-Bridge](http://localhost:3000/cale/LoRa-MQTT-Bridge).
+Use your existing credential helper; never embed tokens in URLs or commit secrets.
 
 ## Project TODO
 
@@ -69,13 +75,17 @@ gate firmware; the board's band name does not specify its exact operating freque
 ### Firmware and Home Assistant
 
 - [x] Create shared firmware scaffold with separate 433-band and 915 MHz build configurations.
-- [ ] Verify both PlatformIO builds and USB flashing on the XIAO ESP32-C6.
-- [ ] Implement nonblocking radio transport for the selected modules.
-- [ ] Implement and validate gate v2 packet decoding and command encoding.
-- [ ] Implement Wi-Fi and MQTT connectivity, unique gateway identities and availability.
-- [ ] Map readable MQTT commands to device-specific LoRa packets on the ESP32.
-- [ ] Add Home Assistant discovery and state reporting that distinguishes inferred gate position.
-- [ ] Reject malformed/unsupported commands and prevent retained or queued motion commands from replaying after reconnect.
+- [x] Compile both ESP32 PlatformIO environments with configured network code paths.
+- [ ] Verify USB flashing and RF/MQTT behavior on the XIAO ESP32-C6 hardware.
+- [x] Implement first-pass polling Ra-02 transport; hardware validation and 915 transport remain.
+- [x] Implement gate v2 packet encoding/decoding with host tests; RF bench validation remains.
+- [x] Implement first-pass Wi-Fi/MQTT, unique bridge IDs, last will and gate freshness reporting.
+- [x] Map OPEN/CLOSE/TOGGLE/STATUS MQTT commands to gate LoRa packets.
+- [x] Add manual Home Assistant package with inferred state, battery history and low-battery/link warnings.
+- [ ] Add automatic Home Assistant discovery.
+- [x] Add updated gate firmware with hourly health/status and battery telemetry.
+- [ ] Confirm battery thresholds/calibration and verify the gate target build and hardware.
+- [x] Add command validation, retained-delivery rejection, volatile expiring commands and no motion retries; broker/publisher configuration and bench testing remain.
 - [ ] Validate end-to-end gate operation while preserving the controller's local protections.
 - [ ] Add the 915 MHz device protocol handler once its intended devices are confirmed.
 

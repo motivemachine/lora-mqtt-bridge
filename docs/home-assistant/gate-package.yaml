@@ -1,0 +1,123 @@
+# Merge as a Home Assistant package; do not duplicate an existing mqtt: section.
+# Entity names refer to a new installation; adjust automation entity_ids if renamed.
+mqtt:
+  cover:
+    - name: "Driveway gate inferred"
+      unique_id: property_gate_inferred
+      device_class: gate
+      command_topic: property/gate/set
+      state_topic: property/gate/state
+      payload_open: OPEN
+      payload_close: CLOSE
+      payload_stop: null
+      state_open: open
+      state_closed: closed
+      state_opening: opening
+      state_closing: closing
+      optimistic: false
+      retain: false
+      qos: 0
+      availability_mode: all
+      availability:
+        - topic: property/bridge/433/availability
+        - topic: property/gate/state/availability
+      # No STOP support in the gate protocol; disable its button.
+  button:
+    - name: "Driveway gate toggle"
+      unique_id: property_gate_toggle
+      command_topic: property/gate/set
+      payload_press: TOGGLE
+      retain: false
+      qos: 0
+      availability_mode: all
+      availability:
+        - topic: property/bridge/433/availability
+        - topic: property/gate/availability
+    - name: "Driveway gate refresh"
+      unique_id: property_gate_refresh
+      command_topic: property/gate/set
+      payload_press: STATUS
+      retain: false
+      qos: 0
+      availability_topic: property/bridge/433/availability
+  sensor:
+    - name: "Driveway gate battery voltage"
+      unique_id: property_gate_battery_voltage
+      state_topic: property/gate/telemetry
+      value_template: "{{ value_json.battery_voltage }}"
+      unit_of_measurement: V
+      device_class: voltage
+      state_class: measurement
+      availability_mode: all
+      availability:
+        - topic: property/bridge/433/availability
+        - topic: property/gate/battery/availability
+    - name: "Driveway gate last seen age"
+      unique_id: property_gate_last_seen_age
+      state_topic: property/gate/telemetry
+      value_template: "{{ value_json.last_seen_age_s }}"
+      unit_of_measurement: s
+      device_class: duration
+      availability_topic: property/bridge/433/availability
+    - name: "Driveway gate fault"
+      unique_id: property_gate_fault
+      state_topic: property/gate/telemetry
+      value_template: "{{ value_json.fault }}"
+      availability_mode: all
+      availability:
+        - topic: property/bridge/433/availability
+        - topic: property/gate/availability
+  binary_sensor:
+    - name: "Driveway gate low battery"
+      unique_id: property_gate_low_battery
+      device_class: battery
+      state_topic: property/gate/telemetry
+      value_template: "{{ 'ON' if value_json.low_battery == true else 'OFF' }}"
+      availability_mode: all
+      availability:
+        - topic: property/bridge/433/availability
+        - topic: property/gate/low_battery/availability
+    - name: "Driveway gate link"
+      unique_id: property_gate_link
+      device_class: connectivity
+      state_topic: property/gate/availability
+      payload_on: online
+      payload_off: offline
+      availability_topic: property/bridge/433/availability
+
+automation:
+  - id: property_gate_low_battery_warning
+    alias: "Gate battery low warning"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.driveway_gate_low_battery
+        to: "on"
+        for: "00:15:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          notification_id: gate_battery_low
+          title: "Gate battery low"
+          message: >-
+            Gate battery has been low for 15 minutes. Check voltage history,
+            solar charging, weather and battery condition. Voltage alone does
+            not identify the cause or prove battery capacity.
+  - id: property_gate_missing_checkin
+    alias: "Gate or bridge check-in missing"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.driveway_gate_link
+        to: "off"
+        for: "00:05:00"
+      - trigger: state
+        entity_id: binary_sensor.driveway_gate_link
+        to: "unavailable"
+        for: "00:05:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          notification_id: gate_link_missing
+          title: "Gate link unavailable"
+          message: >-
+            No recent gate telemetry, or the Wi-Fi/MQTT bridge is offline.
+            Check gate power, radio path, bridge power and network connectivity.

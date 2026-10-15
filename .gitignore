@@ -3,6 +3,7 @@
 !.vscode/extensions.json
 include/secrets.h
 sdkconfig
+!sdkconfig.defaults
 sdkconfig.gateway_*
 build/
 .DS_Store

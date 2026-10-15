@@ -1,10 +1,50 @@
-# Proposed MQTT interface (not implemented)
+# MQTT and Home Assistant first pass
 
-Each gateway needs a unique MQTT client ID and availability topic:
-`property/bridge/433/availability` or `property/bridge/915/availability`.
-Use an offline last will and publish online after successful setup.
+Configure ignored `include/secrets.h` from the example. Host must be the LAN
+address of your broker, not localhost. This pass uses MQTT TCP/1883 on a trusted
+local network; TLS, OTA and authenticated/replay-protected RF are future work.
 
-Device-oriented topics: `property/gate/set`, `property/gate/state`, and
-`property/wellhouse/state`. Never retain motion commands. Do not replay queued
-commands after reconnect. Gate position is inferred in the supplied firmware;
-a status response does not establish measured position.
+Publish exactly `OPEN`, `CLOSE`, `TOGGLE`, or `STATUS` to `property/gate/set`.
+Use QoS 0, retain false. Delete any old retained message from that topic before
+use. Retained deliveries are rejected. A newly published retained command can
+still reach a live subscriber as a normal message: configure publishers correctly.
+Commands use clean sessions, a one-entry volatile queue, connection generations
+and a two-second expiry; disconnect drops pending work. Nothing persists motion
+commands across resets. The bridge requires recent gate telemetry before motion.
+No broker ACLs are configured by firmware: restrict command publishers at the broker.
+
+| Topic | Contents |
+|---|---|
+| property/bridge/433/availability | retained online; retained offline MQTT last will |
+| property/gate/availability | retained online after valid RF; offline after 150 minutes without RF |
+| property/gate/state/availability | offline also when inferred endpoint is unknown |
+| property/gate/state | open, closed, unknown; position is inferred |
+| property/gate/telemetry | JSON position, position_basis, motion, fault, battery_voltage, low_battery, last_seen_age_s, received_packets, rssi, snr, gate_uptime_hours |
+| property/gate/battery/availability | online only for fresh valid voltage |
+| property/gate/low_battery/availability | online for fresh battery indication, including legacy low-battery packet |
+| property/gate/command_result | transmitted_unconfirmed or a rejection reason; never proof of actuation |
+
+Telemetry/state are not retained. Availability is refreshed on connection;
+Home Assistant must require both bridge and gate availability so retained gate
+online cannot hide a disconnected bridge. Last-will detection takes the MQTT
+keepalive timeout, not zero time. Telemetry publishes on RF reception and every
+10 seconds, with packet age increasing between real gate receptions. Expired
+battery readings become JSON null/unavailable, not zero or a fabricated healthy state.
+
+[Example HA package](home-assistant/gate-package.yaml) provides the inferred cover,
+toggle/refresh buttons, voltage history sensor, low-battery/link sensors and local
+persistent notifications. Merge using Home Assistant packages or merge its mqtt
+and automation sections into your existing configuration; do not replace unrelated
+configuration. Update automation entity IDs if HA assigns different names. Restart
+HA or reload the relevant configuration after validating it. Discovery is deferred.
+
+Configure Home Assistant Recorder to retain battery-voltage history. Low voltage
+and changes in trends can prompt inspection, but do not identify battery ageing,
+cold, shading or charging failure by themselves. Thresholds are provisional:
+12.0 V low / 12.4 V recovery in gate firmware, with hysteresis; adjust for actual
+battery chemistry, nominal voltage and operating conditions before deployment.
+
+With the old gate firmware, state/fault/legacy low-battery decoding works but
+numeric voltage, health uptime and hourly check-ins require the updated gate.
+The 915 build connects Wi-Fi/MQTT with its own bridge availability but performs
+no RF I/O until that radio and protocol are chosen.

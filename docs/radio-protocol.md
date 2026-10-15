@@ -1,13 +1,44 @@
-# Supplied gate v2 compatibility
+# Gate protocol v2 with health extension
 
-Reference: `reference/GateController_v2_main.cpp`, unchanged uploaded source.
-The controller uses 430000000 Hz, magic 0xA7, version 0x02, local address 0x13,
-remote address 0x25, and a maximum frame size of 12 bytes.
+Commands remain compatible with the supplied v2 gate reference. Updated gate
+firmware is `gate/src/main.cpp`; the uploaded reference remains unchanged.
 
-Commands declared by that firmware: OPEN 0x01, CLOSE 0x02, TOGGLE 0x03,
-STATUS 0x04. There is no STOP command in its declared command enum.
+Every frame: `A7 02 DEST SRC SEQ OPCODE PAYLOAD... CRC8`.
+CRC-8/ATM covers all preceding bytes (poly 0x07, init/xorout 0, no reflection).
+Gate address = 0x13, bridge = 0x25. CRC and fixed addresses provide no authentication.
 
-This is a binary v2 protocol, not an ASCII legacy protocol. The full frame
-layout and receive validation must be extracted from the reference before
-implementing a gateway encoder. No encoder is included yet. Radio settings
-must match the controller. Position is inferred, and its boot assumption is CLOSED.
+| Opcode | Meaning | Payload |
+|---|---|---|
+| 01 | OPEN | none |
+| 02 | CLOSE | none |
+| 03 | TOGGLE | none |
+| 04 | STATUS | none |
+| 80 | status | position, motion, fault (3 bytes) |
+| 81 | fault | fault, position (2 bytes) |
+| 82 | legacy low battery | position (1 byte); no numeric voltage |
+| 83 | health extension | battery_mV LE16, flags, uptime_hours LE16 (5 bytes) |
+
+Position: 0 closed, 1 open, 2 unknown. Motion: 0 idle, 1 opening, 2 closing.
+Fault: 0 none, 1 overcurrent, 2 low drive voltage, 3 sensor missing.
+Health flags: bit 0 battery valid, bit 1 battery low; others must be zero.
+Invalid voltage is encoded as zero with flags zero. Uptime hours wraps at 65536.
+Health proves firmware progressed to the idle telemetry path, not that the
+mechanism, sensors, or solar charger are fully functional. CRC8 detects common
+corruption, but neither it nor the 8-bit sequence protects against replay.
+
+Radio: 430 MHz, SF7, BW125 kHz, CR4/5, explicit headers, preamble 8,
+sync word 0x12, normal IQ, hardware packet CRC off; software CRC8 always on.
+Both ends explicitly configure these settings. The Ra-02 is not a 915 MHz radio.
+Bridge polls the SX1278 IRQ registers, so DIO0 wiring is not required for this pass.
+
+Gate sends status and health at boot, hourly while idle, and in response to STATUS.
+Battery is sampled every ten minutes while idle; health also reports those samples.
+A moving gate defers radio transmission until idle, preserving the reference
+controller's RF scheduling. A status reply is not a dedicated acceptance ACK;
+there is no STOP command. Motor completion remains inferred. Boot position is
+UNKNOWN in the updated firmware. Motion protections/local controls are retained.
+
+Bridge never automatically retries motion commands. It rejects another request
+for 35 seconds after transmitting a motion command and never declares success
+merely because a radio packet was sent. The gate retains its basic last-command
+10-second duplicate suppression; this is not a general exactly-once protocol.
