@@ -3,7 +3,7 @@
 ## Automated checks
 
 - Host driver simulations exercise pin selection, private-network modem
-  configuration, TCXO voltage, RF-switch control, OLED/Vext off, RX rearming,
+  configuration, TCXO voltage, RF-switch control, RX rearming,
   size limits, corrupted-frame handling, TX completion, TX timeout without
   retries and radio initialization failure. Address/undefined-behavior sanitizers
   are enabled. These use a fake RadioLib/HAL, not a physical radio.
@@ -33,7 +33,8 @@ c++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined -DGATEWAY_BAND
    Match 430 MHz, SF7, BW125 kHz, CR4/5, explicit header, preamble 8, private
    sync, normal IQ and disabled hardware CRC to the gate. Software CRC8 remains.
 2. Configure ignored credentials, compile, and upload over USB. Check 115200-baud
-   diagnostics; confirm the OLED and LED stay off and radio initialization succeeds.
+   diagnostics; confirm OLED logging wakes for traffic, sleeps after three minutes, the
+   user LED stays off and radio initialization succeeds.
 3. Verify STATUS and gate voltage/health packets first. Use the canonical gate
    firmware in `dual-swing-gate-control/ChatGPT_Refactors`, not this repo's old snapshot.
 4. With actuator power disconnected, verify OPEN/CLOSE/TOGGLE packet decoding
@@ -47,3 +48,20 @@ c++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined -DGATEWAY_BAND
 The 3 MiB factory application partition provides room for this port and has no
 OTA slots. OTA configuration remains deferred. Long-term reliability and
 cross-chip radio interoperability require bench validation even after compilation.
+
+## OLED log update
+
+Host tests cover five-entry scrolling, truncation, status/fault/battery formatting,
+three-minute inactivity, wake on new packets, wraparound timing, TX completion
+consumption and explicit failed-transmit events. A rendered 128x64 font/layout
+preview was visually checked. Physical OLED/I2C operation still needs testing.
+
+On hardware, verify that a STATUS reply and its battery packet produce separate
+entries, an OPEN transmission produces one TX entry, rejected MQTT commands do
+not create TX entries, and frequent MQTT telemetry publications do not prevent
+the three-minute sleep. Verify a later RX or TX wakes the screen with retained
+history. Disconnecting/failing the OLED must not stop MQTT/radio operation.
+
+OLED update full-network target build passed: 970216 bytes of flash and 38568
+bytes static RAM. Temporary dummy credentials were removed after compilation.
+No compiler warnings were present. No hardware was flashed.

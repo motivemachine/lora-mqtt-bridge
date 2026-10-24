@@ -12,9 +12,7 @@ bool Radio::listen() {
   return check(radio_.startReceive(),"start receive");
 }
 bool Radio::begin() {
-  // OLED and user LED stay off; Vext is active low and not the radio's power rail.
-  hal_.pinMode(gateway::vext,1); hal_.digitalWrite(gateway::vext,1);
-  hal_.pinMode(gateway::oled_reset,1); hal_.digitalWrite(gateway::oled_reset,0);
+  // Display owns Vext and OLED reset. Keep only the user LED off.
   hal_.pinMode(gateway::led,1); hal_.digitalWrite(gateway::led,0);
   // SX1262 private sync word 0x12 maps to on-air-compatible 0x1424.
   ok_=check(radio_.begin(gateway::frequency/1e6f,125.0,7,5,0x12,
@@ -26,18 +24,20 @@ bool Radio::begin() {
   return listen();
 }
 bool Radio::send(const uint8_t* bytes,size_t n) {
-  if (!ok_ || transmitting_ || !n || n>protocol::max_frame) return false;
+  if (!ok_ || transmitting_ || n<7 || n>protocol::max_frame) return false;
   if (!check(radio_.startTransmit(bytes,n),"start transmit")) return false;
-  transmitting_=true; tx_at_=esp_timer_get_time();
+  transmitting_=true; tx_at_=esp_timer_get_time(); tx_opcode_=bytes[5];
   return true;
 }
 size_t Radio::receive(uint8_t* out,size_t cap,int& rssi,float& snr) {
   if (!ok_) return 0;
   if (transmitting_) {
     if (hal_.digitalRead(gateway::dio1)) {
-      if (!check(radio_.finishTransmit(),"finish transmit")) return 0;
+      tx_result_=true; tx_success_=check(radio_.finishTransmit(),"finish transmit");
+      if (!tx_success_) return 0;
       transmitting_=false; listen();
     } else if (esp_timer_get_time()-tx_at_>2000000) {
+      tx_result_=true; tx_success_=false;
       radio_.standby(); transmitting_=false;
       check(RADIOLIB_ERR_TX_TIMEOUT,"transmit timeout"); // never retry movement
     }
@@ -60,4 +60,9 @@ size_t Radio::receive(uint8_t* out,size_t cap,int& rssi,float& snr) {
   rssi=int(radio_.getRSSI()); snr=radio_.getSNR();
   if (!listen()) return 0;
   return n;
+}
+
+bool Radio::takeTxResult(uint8_t& op,bool& success) {
+  if (!tx_result_) return false;
+  op=tx_opcode_; success=tx_success_; tx_result_=false; return true;
 }

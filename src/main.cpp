@@ -16,6 +16,7 @@
 #include "gateway_config.h"
 #include "gate_protocol.h"
 #include "radio.h"
+#include "display.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -32,6 +33,8 @@ std::atomic<uint32_t> generation{0};
 struct Request { uint8_t op; uint32_t at, generation; };
 char bridge_availability[80],client_id[64];
 Radio radio;
+Display display;
+PacketLog packet_log;
 uint8_t sequence=0;
 bool seen=false, have_state=false, have_battery=false, voltage_valid=false;
 uint32_t last_rx=0,last_battery=0,rx_count=0;
@@ -142,7 +145,9 @@ void start_network() {
 bool send(uint8_t op) {
   uint8_t bytes[protocol::max_frame];
   size_t n=protocol::encode(bytes,protocol::gate,protocol::bridge,sequence++,op);
-  return radio.send(bytes,n);
+  const bool started=radio.send(bytes,n);
+  if (started) ESP_LOG_BUFFER_HEX_LEVEL("lora_tx",bytes,n,ESP_LOG_INFO);
+  return started;
 }
 }
 extern "C" void app_main() {
@@ -152,6 +157,7 @@ extern "C" void app_main() {
   }
   ESP_ERROR_CHECK(err);
   commands=xQueueCreate(1,sizeof(Request)); configASSERT(commands);
+  display.begin();
   if (gateway::gate_enabled) {
     if (!radio.begin()) ESP_LOGE(tag,"Heltec SX1262 initialization failed: gate commands disabled");
   } else ESP_LOGW(tag,"915 MHz transport not selected; no gate commands or radio TX");
@@ -172,8 +178,12 @@ extern "C" void app_main() {
     if (gateway::gate_enabled) {
       uint8_t bytes[protocol::max_frame];
       size_t n=radio.receive(bytes,sizeof(bytes),rssi,snr);
+      uint8_t sent_op; bool sent_ok;
+      if (radio.takeTxResult(sent_op,sent_ok)) packet_log.tx(sent_op,sent_ok,now_ms());
+      if (n) ESP_LOG_BUFFER_HEX_LEVEL("lora_rx",bytes,n,ESP_LOG_INFO);
       protocol::Telemetry t;
       if (n && protocol::decode(bytes,n,t)) {
+        packet_log.rx(t,now_ms());
         seen=true; last_rx=now_ms(); ++rx_count;
         if (t.opcode==protocol::State || t.opcode==protocol::Fault) {
           have_state=true; position=t.position; motion=t.motion; fault=t.fault;
@@ -205,6 +215,7 @@ extern "C" void app_main() {
       }
     }
     if (now_ms()-reported>=10000) { reported=now_ms(); report(); }
+    display.service(packet_log,now_ms());
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
