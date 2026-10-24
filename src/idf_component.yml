@@ -1,0 +1,4 @@
+dependencies:
+  RadioLib:
+    git: https://github.com/jgromes/RadioLib.git
+    version: b1ed82189d3f5b40fc90b036c931e8ec8600917f # 7.4.0

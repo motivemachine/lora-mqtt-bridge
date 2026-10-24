@@ -1,7 +1,7 @@
 # Gate protocol v2 with health extension
 
-Commands remain compatible with the supplied v2 gate reference. Updated gate
-firmware is `gate/src/main.cpp`; the uploaded reference remains unchanged.
+Commands remain compatible with the supplied v2 gate reference. Canonical gate firmware is in `dual-swing-gate-control/ChatGPT_Refactors/software`;
+the uploaded reference here remains unchanged.
 
 Every frame: `A7 02 DEST SRC SEQ OPCODE PAYLOAD... CRC8`.
 CRC-8/ATM covers all preceding bytes (poly 0x07, init/xorout 0, no reflection).
@@ -29,14 +29,15 @@ corruption, but neither it nor the 8-bit sequence protects against replay.
 Radio: 430 MHz, SF7, BW125 kHz, CR4/5, explicit headers, preamble 8,
 sync word 0x12, normal IQ, hardware packet CRC off; software CRC8 always on.
 Both ends explicitly configure these settings. The Ra-02 is not a 915 MHz radio.
-Bridge polls the SX1278 IRQ registers, so DIO0 wiring is not required for this pass.
+Heltec bridge uses SX1262/RadioLib, polling its onboard DIO1. SX1278 private
+sync word 0x12 maps to SX1262 register value 0x1424 (handled by RadioLib).
 
 Gate sends status and health at boot, hourly while idle, and in response to STATUS.
 Battery is sampled every ten minutes while idle; health also reports those samples.
 A moving gate defers radio transmission until idle, preserving the reference
 controller's RF scheduling. A status reply is not a dedicated acceptance ACK;
-there is no STOP command. Motor completion remains inferred. Boot position is
-UNKNOWN in the updated firmware. Motion protections/local controls are retained.
+there is no STOP command. Motor completion remains inferred. The canonical gate
+assumes CLOSED on boot; this is not a measured endpoint. Motion protections/local controls are retained.
 
 Bridge never automatically retries motion commands. It rejects another request
 for 35 seconds after transmitting a motion command and never declares success

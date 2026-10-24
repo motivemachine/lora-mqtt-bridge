@@ -1,19 +1,37 @@
-# First-pass 433-band firmware pin assignments
+# Heltec WiFi LoRa 32 V3 standalone pinout
 
-XIAO ESP32-C6 + Ai-Thinker Ra-02, 3.3 V logic/power:
+Target is the actual V3 ESP32-S3 + SX1262 board (433 MHz hardware variant).
+No external wiring is required beyond USB power and the matching LoRa antenna.
 
-| XIAO | GPIO | Ra-02 |
+| Built-in function | ESP32-S3 GPIO | Firmware use |
 |---|---|---|
-| D8 | 19 | SCK pin 12 |
-| D9 | 20 | MISO pin 13 |
-| D10 | 18 | MOSI pin 14 |
-| D5 | 23 | NSS pin 15 |
-| D4 | 22 | RESET pin 4 |
-| 3V3 | — | VDD pin 3 |
-| GND | — | GND pins 1, 2, 9, 16 |
+| SX1262 NSS | 8 | SPI chip select |
+| SX1262 SCK | 9 | SPI clock |
+| SX1262 MOSI | 10 | SPI controller out |
+| SX1262 MISO | 11 | SPI controller in |
+| SX1262 reset | 12 | Radio reset |
+| SX1262 BUSY | 13 | Radio command-ready handshake |
+| SX1262 DIO1 | 14 | Polled RX/TX completion |
+| OLED SDA / SCL | 17 / 18 | Unused; no I2C initialization |
+| OLED reset | 21 | Held low |
+| User LED | 35 | Held off |
+| Vext control | 36 | High = off; OLED/external switched rail disabled |
+| UART0 TX / RX | 43 / 44 | Onboard CP2102 USB diagnostics/programming |
 
-DIO0 is unconnected on the initial PCB; this driver polls radio IRQ registers.
-Use the matching antenna. See `hardware/433/review/review.md` for unfinished
-PCB connections, symbol/footprint discrepancies and power recommendations.
-This map does not validate the PCB or select the 915 MHz radio. No bridge
-battery ADC is implemented: the reported gate battery comes from gate INA219s.
+SX1262 DIO2 controls the onboard RF switch. DIO3 supplies the onboard TCXO
+at 1.8 V. These are radio functions, not additional ESP32 GPIO allocations.
+The radio's 3.3 V rail is separate from switched Vext; disabling Vext does not
+turn the radio off. The board is continuously awake for MQTT and LoRa reception.
+The onboard battery connector/charger and ADC are not used by this application.
+
+## References checked for this port
+
+- [Heltec V3 product specifications](https://heltec.org/project/wifi-lora-32-v3/)
+- [Heltec V3.1 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/HTIT-WB32LA%28F%29_V3.1_Schematic_Diagram.pdf)
+- [Espressif official Heltec V3 variant pin definitions](https://github.com/espressif/arduino-esp32/blob/master/variants/heltec_wifi_lora_32_V3/pins_arduino.h)
+- [RadioLib 7.4.0 SX1262 API](https://github.com/jgromes/RadioLib/blob/7.4.0/src/modules/SX126x/SX1262.h)
+
+The official variant calls GPIO14 `DIO0` for historical API naming; on the
+SX1262 it is DIO1. This firmware uses the physical SX1262 name. Confirm the
+silkscreen/model of the delivered unit: do not assume V1/V2/V4 or third-party
+lookalikes use this exact power, oscillator, pin or RF configuration.

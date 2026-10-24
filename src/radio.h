@@ -1,18 +1,18 @@
 #pragma once
-#include <stddef.h>
-#include <stdint.h>
-#include "driver/spi_master.h"
+#include "radio_hal.h"
 class Radio {
  public:
+  Radio() : module_(&hal_,gateway::cs,gateway::dio1,gateway::reset,gateway::busy), radio_(&module_) {}
   bool begin();
-  bool send(const uint8_t* bytes, size_t length);
-  size_t receive(uint8_t* bytes, size_t capacity, int& rssi, float& snr);
+  bool send(const uint8_t* bytes,size_t length);
+  size_t receive(uint8_t* bytes,size_t capacity,int& rssi,float& snr);
   bool healthy() const { return ok_; }
  private:
-  uint8_t read(uint8_t address);
-  void write(uint8_t address,uint8_t value);
-  void listen();
-  spi_device_handle_t device_=nullptr;
-  bool ok_=false, transmitting_=false;
+  bool listen();
+  bool check(int16_t result,const char* operation);
+  RadioHal hal_;
+  Module module_;
+  SX1262 radio_;
+  bool ok_=false,transmitting_=false;
   int64_t tx_at_=0;
 };

@@ -10,3 +10,7 @@ build/
 
 # KiCad temporary lock files
 ~*.lck
+
+managed_components/
+dependencies.lock
+sdkconfig.heltec_*

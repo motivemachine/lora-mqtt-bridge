@@ -1,63 +1,73 @@
-# LoRa–MQTT Bridge
+# Heltec LoRa–MQTT gate bridge
 
-Shared firmware scaffold for a Seeed Studio XIAO ESP32-C6 property gateway.
-One source tree, two PlatformIO environments: `gateway_433` and `gateway_915`.
+This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
+433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
+No external peripherals or battery are required; the OLED and user LED stay off.
+V1/V2 boards and V4 boards are not covered by this pinout/build.
 
-## Open and build
+The bridge maps MQTT OPEN/CLOSE/TOGGLE/STATUS commands to the gate's binary
+LoRa protocol, and publishes inferred state, faults, voltage, low battery and
+link freshness back to Home Assistant. MQTT topics and the gate packet format
+remain compatible with the XIAO implementation on `main`. This branch replaces
+the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 
-1. Extract this folder and open it in VS Code.
-2. Install the recommended PlatformIO IDE extension.
-3. Select `gateway_433` in PlatformIO and run Build.
-4. Connect the XIAO by USB, run Upload, then Monitor (115200 baud).
+## Setup and USB build/upload
 
-CLI equivalents:
+1. Use the actual **433 MHz version** with a suitable LoRa antenna attached.
+   Firmware remains at **430 MHz** to match the gate. Confirm your supplied RF
+   variant supports that frequency; changing firmware does not change its RF hardware.
+2. Copy `include/secrets.example.h` to ignored `include/secrets.h`; enter Wi-Fi
+   and broker credentials. Broker address is its LAN address, not localhost.
+3. Connect USB-C, select `heltec_v3_433` in PlatformIO, then build/upload.
+4. Install/merge the [Home Assistant package](docs/home-assistant/gate-package.yaml).
 
 ```sh
-pio run -e gateway_433
-pio run -e gateway_915
-pio run -e gateway_433 -t upload
-pio device monitor -b 115200
+pio run -e heltec_v3_433
+pio run -e heltec_v3_433 -t upload --upload-port /dev/cu.YOUR_HELTEC
+pio device monitor --port /dev/cu.YOUR_HELTEC --baud 115200
 ```
 
-This first pass uses ESP-IDF C++ on the XIAO ESP32-C6. The `gateway_433`
-build implements Wi-Fi/MQTT commands and polling SPI I/O for the Ai-Thinker
-Ra-02. `gateway_915` builds a Wi-Fi/MQTT placeholder with RF disabled until
-its module and device protocol are selected. A project-local board profile
-and pinned PlatformIO/CMake packages support reproducible ESP32 builds.
+Diagnostics use UART0 through the onboard CP2102 USB-to-UART converter. No
+serial monitor or computer connection is required after flashing: a USB supply
+is sufficient. No OLED library, local battery ADC or external I/O is initialized.
+Place the unit where Wi-Fi and the LoRa antenna have a usable RF path.
 
-Copy `include/secrets.example.h` to ignored `include/secrets.h`, then set your
-Wi-Fi and broker credentials. Without configured credentials the bridge logs
-an instruction and does not connect. USB flashing is manual; OTA remains deferred.
-
-`gateway_433` deliberately uses **430000000 Hz**, matching the supplied gate
-controller; 433 is the module-band label, not the exact operating frequency.
-SPI pins follow the initial hardware: GPIO19 SCK, GPIO20 MISO, GPIO18 MOSI,
-GPIO23 NSS and GPIO22 radio reset. DIO0 is not required by this polling driver.
+The driver uses pinned RadioLib 7.4.0 with a project ESP-IDF SPI/GPIO adapter,
+DIO3-controlled 1.8 V TCXO and DIO2 RF-switch control. It polls DIO1 in the
+main task; receive/transmit processing does not run in an interrupt. A stuck
+transmit fails closed without retrying the command. See the
+[pinout and source references](docs/wiring.md).
 
 - [MQTT topics and Home Assistant setup](docs/mqtt-topics.md)
-- [Home Assistant package example](docs/home-assistant/gate-package.yaml)
-- [Gate protocol and hourly health packets](docs/radio-protocol.md)
-- [Updated Pro Micro gate firmware](gate/README.md)
-- [Validation and bench checklist](docs/validation.md)
+- [Gate protocol and health packets](docs/radio-protocol.md)
+- [Heltec validation and bench checklist](docs/heltec-validation.md)
+- [Canonical gate controller firmware](http://localhost:3000/cale/dual-swing-gate-control/src/branch/ChatGPT_Refactors/software)
 
-The original uploaded gate source remains unchanged in `reference/`. The
-updated gate project in `gate/` adds battery telemetry and hourly check-ins;
-build it separately with `pio run -d gate`. Numeric battery readings require
-that updated gate firmware. Position is inferred, never sensor-confirmed.
-No hardware has been flashed or actuators exercised by this implementation.
+The canonical gate firmware is in `dual-swing-gate-control/ChatGPT_Refactors`,
+using the Pro Mini 3.3 V / 8 MHz. `gate/` and `reference/` here are historical
+snapshots, not the gate deployment source. Do not use their old Pro Micro build
+profile. Gate position is inferred; the canonical gate assumes CLOSED at boot.
+Numeric battery readings require the gate health extension. No hardware was
+flashed or actuated while preparing this port. OTA and rolling-code security
+remain deferred.
 
-## Git and Gitea
+## Heltec port checklist
 
-The project is tracked on `main` at
-[cale/LoRa-MQTT-Bridge](http://localhost:3000/cale/LoRa-MQTT-Bridge).
-Use your existing credential helper; never embed tokens in URLs or commit secrets.
+- [x] Select Heltec V3 ESP32-S3 board, UART diagnostics and 8 MB flash profile.
+- [x] Replace SX1278 register driver with SX1262/RadioLib transport.
+- [x] Configure built-in SPI pins, BUSY/DIO1, TCXO and RF switch.
+- [x] Leave OLED/Vext and user LED off for hidden USB-powered operation.
+- [x] Keep MQTT command validation, expiring queue, no retries and telemetry topics.
+- [x] Add driver simulations for packet/error/timeout behavior.
+- [ ] Verify on the actual 433 MHz Heltec board and gate radio.
+- [ ] Test USB-only boot, network reconnect, RF loss and extended uptime.
 
 ## Project TODO
 
 Keep this checklist updated as project decisions are confirmed and work is
 completed. Checked items record completed decisions or deliverables.
 
-### Hardware
+### Original custom-board hardware (retained for reference)
 
 - [x] Select Seeed Studio XIAO ESP32-C6 as the controller for both versions.
 - [x] Select Ai-Thinker Ra-02 as the 433-band radio module.
@@ -72,7 +82,7 @@ completed. Checked items record completed decisions or deliverables.
 The 433-band gate configuration currently uses **430 MHz** to match the supplied
 gate firmware; the board's band name does not specify its exact operating frequency.
 
-### Firmware and Home Assistant
+### Existing bridge and gate work
 
 - [x] Create shared firmware scaffold with separate 433-band and 915 MHz build configurations.
 - [x] Compile both ESP32 PlatformIO environments with configured network code paths.
@@ -94,7 +104,7 @@ gate firmware; the board's band name does not specify its exact operating freque
 - [ ] Add OTA firmware update configuration and support, including authenticated updates and recovery from failed updates. Deferred until much later, after basic bridge operation is working.
 - [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
 
-## Hardware designs
+## Historical custom hardware designs
 
 The [433-band KiCad project](hardware/433/README.md) includes the initial schematic
 and work-in-progress PCB. See its [electrical review](hardware/433/review/review.md)
