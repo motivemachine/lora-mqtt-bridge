@@ -14,8 +14,9 @@ handles the motors, HomeLink/buttons, current protection and battery sensing.
 The gate controller's maintained firmware is in
 [dual-swing-gate-control / ChatGPT_Refactors](http://localhost:3000/cale/dual-swing-gate-control/src/branch/ChatGPT_Refactors/software).
 
-Only the gate is currently supported. The 915 MHz devices/protocol, arbitrary
-raw-packet forwarding, Home Assistant discovery and OTA are not implemented.
+Only the gate is currently supported. Home Assistant device discovery is
+implemented. The 915 MHz devices/protocol, arbitrary raw-packet forwarding and
+OTA are not implemented.
 
 ## Commands Home Assistant can send
 
@@ -141,9 +142,17 @@ The display sleeps after three minutes without logged LoRa activity. New
 activity wakes it; history stays in RAM during sleep and clears on reboot.
 Raw received frames and initiated transmit frames are also available over USB serial.
 
+## Home Assistant discovery
+
+The bridge publishes retained device configuration to
+`homeassistant/device/<bridge-id>/config` and listens for `online` on
+`homeassistant/status`. It creates gate controls, battery/link sensors and
+diagnostics without entity YAML. See [setup and entity list](home-assistant/discovery.md).
+Discovery/birth messages configure HA; they are not LoRa control commands.
+
 ## Planned additions
 
-- Home Assistant MQTT discovery: automatically create/group entities.
+- Verify discovery and entity behavior on the installed HA/broker.
 - Authenticated bridge OTA with rollback: allow future firmware to add MQTT
   commands, telemetry fields and device handlers over Wi-Fi. The current flash
   layout has one application slot and must be changed to support this.

@@ -33,12 +33,17 @@ keepalive timeout, not zero time. Telemetry publishes on RF reception and every
 10 seconds, with packet age increasing between real gate receptions. Expired
 battery readings become JSON null/unavailable, not zero or a fabricated healthy state.
 
-[Example HA package](home-assistant/gate-package.yaml) provides the inferred cover,
-toggle/refresh buttons, voltage history sensor, low-battery/link sensors and local
-persistent notifications. Merge using Home Assistant packages or merge its mqtt
-and automation sections into your existing configuration; do not replace unrelated
-configuration. Update automation entity IDs if HA assigns different names. Restart
-HA or reload the relevant configuration after validating it. Discovery is deferred.
+[Automatic discovery](home-assistant/discovery.md) creates a single device with
+gate controls, voltage/low-battery/link sensors and diagnostics. The bridge
+publishes a retained QoS-1 device configuration on MQTT connect and Home
+Assistant's default `homeassistant/status` birth message. Commands from the
+created entities remain QoS 0 with retain off. Discovery refresh only sends
+metadata/state; it does not command gate movement.
+
+The [manual package](home-assistant/gate-package.yaml) is an alternative, not
+required alongside discovery. Do not install its entity definitions as well.
+Its warning automations can be adapted separately to the discovered entity IDs.
+Discovery creates entities, not automations or a prebuilt dashboard.
 
 Configure Home Assistant Recorder to retain battery-voltage history. Low voltage
 and changes in trends can prompt inspection, but do not identify battery ageing,

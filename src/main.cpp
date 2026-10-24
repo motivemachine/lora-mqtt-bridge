@@ -17,6 +17,7 @@
 #include "gate_protocol.h"
 #include "radio.h"
 #include "display.h"
+#include "discovery.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -30,6 +31,9 @@ esp_mqtt_client_handle_t mqtt=nullptr;
 QueueHandle_t commands=nullptr;
 std::atomic<bool> connected{false}, refresh{false};
 std::atomic<uint32_t> generation{0};
+std::atomic<bool> discovery_requested{false};
+uint32_t discovery_attempt_at=0;
+bool discovery_attempted=false;
 struct Request { uint8_t op; uint32_t at, generation; };
 char bridge_availability[80],client_id[64];
 Radio radio;
@@ -89,10 +93,17 @@ void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
   if (id==MQTT_EVENT_CONNECTED) {
     generation.fetch_add(1); connected=true;
     if (gateway::gate_enabled) esp_mqtt_client_subscribe(mqtt,gateway::command,0);
+    esp_mqtt_client_subscribe(mqtt,discovery::birth_topic,1);
+    discovery_requested=true;
     refresh=true;
   } else if (id==MQTT_EVENT_DISCONNECTED) {
     connected=false; generation.fetch_add(1); xQueueReset(commands);
   } else if (id==MQTT_EVENT_DATA && gateway::gate_enabled) {
+    // HA birth causes metadata/state refresh only, never a LoRa command.
+    if (discovery::online(e->topic,e->topic_len,e->data,e->data_len,e->total_data_len,e->current_data_offset)) {
+      discovery_requested=true;
+      return;
+    }
     // Exact, single-fragment messages only; never truncate into a valid command.
     if (e->topic_len!=int(strlen(gateway::command)) ||
         memcmp(e->topic,gateway::command,e->topic_len)) return;
@@ -168,6 +179,24 @@ extern "C" void app_main() {
   start_network();
   uint32_t reported=now_ms();
   for (;;) {
+    if (connected.load() && discovery_requested.load() &&
+        (!discovery_attempted || uint32_t(now_ms()-discovery_attempt_at)>=1000)) {
+      // Exchange before building so a new birth during publication is not lost.
+      discovery_requested.exchange(false);
+      discovery_attempted=true; discovery_attempt_at=now_ms();
+      char topic[160];
+      char* payload=discovery::build(client_id,bridge_availability);
+      const bool queued=payload && discovery::topic(topic,sizeof(topic),client_id) &&
+        esp_mqtt_client_enqueue(mqtt,topic,payload,0,1,true,true)>=0;
+      if (payload) cJSON_free(payload);
+      if (!queued) {
+        discovery_requested=true; // retry allocation/queue failures
+        ESP_LOGW(tag,"MQTT discovery publication failed; retrying");
+      } else {
+        ESP_LOGI(tag,"Home Assistant discovery queued for %s",client_id);
+        report();
+      }
+    }
     if (refresh.exchange(false)) {
       publish(bridge_availability,"online",true);
       report();

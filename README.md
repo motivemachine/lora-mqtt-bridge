@@ -20,7 +20,9 @@ the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 2. Copy `include/secrets.example.h` to ignored `include/secrets.h`; enter Wi-Fi
    and broker credentials. Broker address is its LAN address, not localhost.
 3. Connect USB-C, select `heltec_v3_433` in PlatformIO, then build/upload.
-4. Install/merge the [Home Assistant package](docs/home-assistant/gate-package.yaml).
+4. Configure Home Assistant's MQTT integration to use the same broker, with
+   discovery enabled. The bridge creates its device/entities automatically; see
+   [discovery setup](docs/home-assistant/discovery.md). No entity YAML is required.
 
 ```sh
 pio run -e heltec_v3_433
@@ -40,6 +42,7 @@ transmit fails closed without retrying the command. See the
 [pinout and source references](docs/wiring.md).
 
 - [Available commands, fields and connected devices](docs/command-reference.md)
+- [Automatic Home Assistant discovery setup](docs/home-assistant/discovery.md)
 - [MQTT topics and Home Assistant setup](docs/mqtt-topics.md)
 - [Gate protocol and health packets](docs/radio-protocol.md)
 - [Heltec validation and bench checklist](docs/heltec-validation.md)
@@ -94,7 +97,8 @@ gate firmware; the board's band name does not specify its exact operating freque
 - [x] Implement first-pass Wi-Fi/MQTT, unique bridge IDs, last will and gate freshness reporting.
 - [x] Map OPEN/CLOSE/TOGGLE/STATUS MQTT commands to gate LoRa packets.
 - [x] Add manual Home Assistant package with inferred state, battery history and low-battery/link warnings.
-- [ ] Add automatic Home Assistant discovery.
+- [x] Add automatic Home Assistant device discovery with stable IDs, startup/reconnect refresh and per-entity availability.
+- [ ] Verify discovery against the actual Home Assistant/MQTT installation.
 - [x] Add updated gate firmware with hourly health/status and battery telemetry.
 - [ ] Confirm battery thresholds/calibration and verify the gate target build and hardware.
 - [x] Add command validation, retained-delivery rejection, volatile expiring commands and no motion retries; broker/publisher configuration and bench testing remain.
