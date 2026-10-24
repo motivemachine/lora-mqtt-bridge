@@ -1,3 +1,5 @@
+# Alternative manual entity configuration; do NOT install alongside automatic discovery.
+# Only adapt the automation section if you want its warnings, using actual discovered entity IDs.
 # Merge as a Home Assistant package; do not duplicate an existing mqtt: section.
 # Entity names refer to a new installation; adjust automation entity_ids if renamed.
 mqtt:

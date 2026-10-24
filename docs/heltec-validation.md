@@ -65,3 +65,23 @@ history. Disconnecting/failing the OLED must not stop MQTT/radio operation.
 OLED update full-network target build passed: 970216 bytes of flash and 38568
 bytes static RAM. Temporary dummy credentials were removed after compilation.
 No compiler warnings were present. No hardware was flashed.
+
+## MQTT discovery update
+
+The actual C++ discovery builder is host-tested using the ESP-IDF cJSON source
+with address/undefined-behavior sanitizers. Tests cover stable/repeated IDs,
+different board IDs, device grouping, no STOP/optimistic cover, command retain
+settings, birth-message filtering and failure of each allocation point without
+publishing a partial configuration. Python checks the generated 13-entity JSON;
+Jinja renders voltage, low-battery, fault, age and null-state templates.
+
+These checks do not replace HA schema validation or a live broker integration
+test. Follow `docs/home-assistant/discovery.md` on actual hardware to verify
+creation, HA restart, MQTT reconnect and availability transitions. No device
+was flashed and no discovery data was published to a live broker during development.
+
+The finalized discovery firmware build passed without compiler warnings, using
+974860 bytes / 3145728-byte application partition and 38576 bytes static RAM.
+Temporary compile-only credentials were removed. The discovery builder produced
+6723 bytes of JSON, sent as one retained QoS-1 MQTT message (ESP-MQTT handles
+transport fragmentation).
