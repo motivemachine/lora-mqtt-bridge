@@ -39,6 +39,7 @@ main task; receive/transmit processing does not run in an interrupt. A stuck
 transmit fails closed without retrying the command. See the
 [pinout and source references](docs/wiring.md).
 
+- [Available commands, fields and connected devices](docs/command-reference.md)
 - [MQTT topics and Home Assistant setup](docs/mqtt-topics.md)
 - [Gate protocol and health packets](docs/radio-protocol.md)
 - [Heltec validation and bench checklist](docs/heltec-validation.md)
@@ -102,7 +103,7 @@ gate firmware; the board's band name does not specify its exact operating freque
 
 ### Much later
 
-- [ ] Add OTA firmware update configuration and support, including authenticated updates and recovery from failed updates. Deferred until much later, after basic bridge operation is working.
+- [ ] Add authenticated bridge OTA with two application slots and failed-update rollback, so future firmware can add MQTT commands, telemetry fields, discovery definitions and device handlers over Wi-Fi. The current single-slot layout must change; remote gate/device firmware updates remain separate. Deferred until much later.
 - [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
 
 ## Historical custom hardware designs
