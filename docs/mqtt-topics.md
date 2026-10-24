@@ -1,5 +1,7 @@
 # MQTT and Home Assistant first pass
 
+For the complete human-readable inventory, see [available commands and fields](command-reference.md).
+
 Configure ignored `include/secrets.h` from the example. Host must be the LAN
 address of your broker, not localhost. This pass uses MQTT TCP/1883 on a trusted
 local network; TLS, OTA and authenticated/replay-protected RF are future work.
