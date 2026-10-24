@@ -1,3 +1,7 @@
+> Historical snapshot only. The current gate firmware and corrected Pro Mini
+> build target live in [dual-swing-gate-control / ChatGPT_Refactors](http://localhost:3000/cale/dual-swing-gate-control/src/branch/ChatGPT_Refactors/software).
+> Do not use the Pro Micro target below for the installed gate controller.
+
 # Updated gate firmware (first pass)
 
 Derived from the unchanged `../reference/GateController_v2_main.cpp` for the

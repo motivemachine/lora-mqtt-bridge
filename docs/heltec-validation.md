@@ -1,0 +1,49 @@
+# Heltec port validation — 2026-10-23
+
+## Automated checks
+
+- Host driver simulations exercise pin selection, private-network modem
+  configuration, TCXO voltage, RF-switch control, OLED/Vext off, RX rearming,
+  size limits, corrupted-frame handling, TX completion, TX timeout without
+  retries and radio initialization failure. Address/undefined-behavior sanitizers
+  are enabled. These use a fake RadioLib/HAL, not a physical radio.
+- Shared protocol tests cover the existing gate frame format and health extension.
+- ESP-IDF 5.4 / PlatformIO `heltec_v3_433` target build passed, including the
+  full Wi-Fi/MQTT path using temporary dummy credentials (removed afterward).
+  Image size: 950660 bytes / 3145728-byte application partition; static RAM:
+  37336 bytes / 327680. No compiler warnings were present in the final build.
+- Generated partition binary was decoded and verified: 8 MB flash profile,
+  3 MiB factory app, NVS and PHY data; no OTA partitions. Generated console
+  configuration confirms UART0/115200 and no secondary USB console.
+- Protocol and driver simulations passed with sanitizers. Driver tests also
+  require reception to be frozen before checking/reading packet length, so
+  another incoming frame cannot invalidate the buffer bounds check.
+- No USB upload, live broker connection or gate actuation is performed by these checks.
+
+Host driver test from project root:
+
+```sh
+c++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined -DGATEWAY_BAND=433 -DLORA_FREQUENCY_HZ=430000000 -Itest/heltec_stubs -Iinclude test/heltec_radio_test.cpp -o /tmp/heltec-radio-test
+/tmp/heltec-radio-test
+```
+
+## Required hardware validation
+
+1. Confirm Heltec WiFi LoRa 32 **V3**, its low-band RF variant and antenna.
+   Match 430 MHz, SF7, BW125 kHz, CR4/5, explicit header, preamble 8, private
+   sync, normal IQ and disabled hardware CRC to the gate. Software CRC8 remains.
+2. Configure ignored credentials, compile, and upload over USB. Check 115200-baud
+   diagnostics; confirm the OLED and LED stay off and radio initialization succeeds.
+3. Verify STATUS and gate voltage/health packets first. Use the canonical gate
+   firmware in `dual-swing-gate-control/ChatGPT_Refactors`, not this repo's old snapshot.
+4. With actuator power disconnected, verify OPEN/CLOSE/TOGGLE packet decoding
+   and command rejection. Then follow the canonical gate's commissioning procedure.
+5. Verify Wi-Fi/broker reconnect and gate/bridge availability in HA. Check low
+   battery, stale voltage and missed-heartbeat behavior with simulated RF/power loss.
+6. Power only from a USB supply, without an attached computer, and run an
+   extended test in the intended installation location. Keep the antenna out
+   of metal shielding and confirm both RF paths there.
+
+The 3 MiB factory application partition provides room for this port and has no
+OTA slots. OTA configuration remains deferred. Long-term reliability and
+cross-chip radio interoperability require bench validation even after compilation.

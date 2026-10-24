@@ -153,7 +153,7 @@ extern "C" void app_main() {
   ESP_ERROR_CHECK(err);
   commands=xQueueCreate(1,sizeof(Request)); configASSERT(commands);
   if (gateway::gate_enabled) {
-    if (!radio.begin()) ESP_LOGE(tag,"Ra-02 initialization failed: gate commands disabled");
+    if (!radio.begin()) ESP_LOGE(tag,"Heltec SX1262 initialization failed: gate commands disabled");
   } else ESP_LOGW(tag,"915 MHz transport not selected; no gate commands or radio TX");
   if (!strcmp(WIFI_SSID,"CHANGE_ME")) {
     ESP_LOGE(tag,"Configure ignored include/secrets.h before connecting");

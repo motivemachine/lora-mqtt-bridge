@@ -1,3 +1,7 @@
+> Historical XIAO baseline validation. For the current Heltec branch see
+> [Heltec validation](heltec-validation.md). The canonical gate firmware and
+> corrected Pro Mini target are in dual-swing-gate-control/ChatGPT_Refactors.
+
 # First-pass validation
 
 ## Automated checks
