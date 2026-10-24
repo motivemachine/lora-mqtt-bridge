@@ -2,7 +2,8 @@
 
 This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
 433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
-No external peripherals or battery are required; the OLED and user LED stay off.
+No external peripherals or battery are required. The onboard OLED shows a
+five-entry human-readable LoRa log; the user LED stays off.
 V1/V2 boards and V4 boards are not covered by this pinout/build.
 
 The bridge maps MQTT OPEN/CLOSE/TOGGLE/STATUS commands to the gate's binary
@@ -29,7 +30,7 @@ pio device monitor --port /dev/cu.YOUR_HELTEC --baud 115200
 
 Diagnostics use UART0 through the onboard CP2102 USB-to-UART converter. No
 serial monitor or computer connection is required after flashing: a USB supply
-is sufficient. No OLED library, local battery ADC or external I/O is initialized.
+is sufficient. The OLED uses its built-in I2C wiring; no local battery ADC or external I/O is initialized.
 Place the unit where Wi-Fi and the LoRa antenna have a usable RF path.
 
 The driver uses pinned RadioLib 7.4.0 with a project ESP-IDF SPI/GPIO adapter,
@@ -56,7 +57,7 @@ remain deferred.
 - [x] Select Heltec V3 ESP32-S3 board, UART diagnostics and 8 MB flash profile.
 - [x] Replace SX1278 register driver with SX1262/RadioLib transport.
 - [x] Configure built-in SPI pins, BUSY/DIO1, TCXO and RF switch.
-- [x] Leave OLED/Vext and user LED off for hidden USB-powered operation.
+- [x] Add five-line OLED RX/TX log with three-minute idle timeout and traffic wake; keep user LED off.
 - [x] Keep MQTT command validation, expiring queue, no retries and telemetry topics.
 - [x] Add driver simulations for packet/error/timeout behavior.
 - [ ] Verify on the actual 433 MHz Heltec board and gate radio.
@@ -109,3 +110,19 @@ gate firmware; the board's band name does not specify its exact operating freque
 The [433-band KiCad project](hardware/433/README.md) includes the initial schematic
 and work-in-progress PCB. See its [electrical review](hardware/433/review/review.md)
 for issues to resolve before fabrication. The 915 MHz design is pending.
+
+## OLED packet log
+
+The newest entry appears at the bottom; the previous four move up. Examples:
+`RX CLOSED`, `RX BAT 12.67V`, `TX OPEN`, `RX FAULT OVERCURRENT`.
+The screen sleeps after **three minutes without LoRa activity** and wakes for
+the next logged packet. Recent entries stay in RAM during sleep and clear on
+reboot. MQTT traffic alone does not wake the screen. No packets means the screen
+stays off after boot.
+
+`TX OPEN` means radio transmission finished, not that the gate accepted the
+command or reached its endpoint. `TX OPEN FAILED` marks a transmit failure.
+Decoded status, battery and fault packets are logged only after protocol validation;
+raw RX packets and initiated TX frames are also logged over USB serial. Position
+remains inferred. I2C errors disable the display without disabling the bridge.
+The display updates one page per loop pass to limit delays to radio polling.

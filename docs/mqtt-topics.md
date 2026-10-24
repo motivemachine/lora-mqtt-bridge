@@ -46,8 +46,8 @@ battery chemistry, nominal voltage and operating conditions before deployment.
 
 With the old gate firmware, state/fault/legacy low-battery decoding works but
 numeric voltage, health uptime and hourly check-ins require the updated gate.
-This branch targets only the USB-powered Heltec V3 433 MHz board. The local
-OLED/battery connector are unused. Reported battery voltage is the remote gate's
+This branch targets only the USB-powered Heltec V3 433 MHz board. The onboard OLED displays recent packets; the local
+battery connector is unused. Reported battery voltage is the remote gate's
 INA219 measurement, not a bridge battery. Use the canonical Pro Mini gate
 firmware in `dual-swing-gate-control/ChatGPT_Refactors`; the historical `gate/`
 snapshot in this repo is not the deployment source.

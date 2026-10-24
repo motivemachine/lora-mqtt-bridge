@@ -12,16 +12,16 @@ No external wiring is required beyond USB power and the matching LoRa antenna.
 | SX1262 reset | 12 | Radio reset |
 | SX1262 BUSY | 13 | Radio command-ready handshake |
 | SX1262 DIO1 | 14 | Polled RX/TX completion |
-| OLED SDA / SCL | 17 / 18 | Unused; no I2C initialization |
-| OLED reset | 21 | Held low |
+| OLED SDA / SCL | 17 / 18 | Onboard OLED, I2C 400 kHz, address 0x3C |
+| OLED reset | 21 | Reset pulse during initialization |
 | User LED | 35 | Held off |
-| Vext control | 36 | High = off; OLED/external switched rail disabled |
+| Vext control | 36 | Low = on for OLED; no external devices |
 | UART0 TX / RX | 43 / 44 | Onboard CP2102 USB diagnostics/programming |
 
 SX1262 DIO2 controls the onboard RF switch. DIO3 supplies the onboard TCXO
 at 1.8 V. These are radio functions, not additional ESP32 GPIO allocations.
-The radio's 3.3 V rail is separate from switched Vext; disabling Vext does not
-turn the radio off. The board is continuously awake for MQTT and LoRa reception.
+The radio's 3.3 V rail is separate from switched Vext. OLED inactivity uses
+the SSD1306 display-off command, keeping its RAM and log history intact. The board is continuously awake for MQTT and LoRa reception.
 The onboard battery connector/charger and ADC are not used by this application.
 
 ## References checked for this port

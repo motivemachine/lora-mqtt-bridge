@@ -6,6 +6,7 @@ class Radio {
   bool begin();
   bool send(const uint8_t* bytes,size_t length);
   size_t receive(uint8_t* bytes,size_t capacity,int& rssi,float& snr);
+  bool takeTxResult(uint8_t& op,bool& success);
   bool healthy() const { return ok_; }
  private:
   bool listen();
@@ -15,4 +16,6 @@ class Radio {
   SX1262 radio_;
   bool ok_=false,transmitting_=false;
   int64_t tx_at_=0;
+  uint8_t tx_opcode_=0;
+  bool tx_result_=false,tx_success_=false;
 };
