@@ -101,3 +101,19 @@ The existing radio simulations also pass, and the Heltec target compiles.
 Previous modem simulations did not exercise this lifecycle, so their passing
 results did not establish successful hardware startup. Re-upload and verify
 actual startup on the board; no hardware was flashed during this correction.
+
+## First HA connection: QoS-0 state publishing correction — 2026-10-25
+
+Hardware feedback showed successful LoRa battery reception and HA device
+creation, but all entities were unavailable. Discovery used QoS 1 with outbox
+storage; the shared state publisher used QoS 0 with `store=false`.
+ESP-IDF 5.4's `esp_mqtt_client_enqueue()` explicitly does not enqueue QoS-0
+messages unless `store=true`, even when connected. As a result, bridge online,
+gate availability, telemetry, state and command results were discarded.
+
+The shared outbound state helper now queues QoS-0 messages with `store=true`
+and reports queue failures in USB diagnostics. Retain flags are preserved;
+commands and the incoming motion queue are unchanged. The regression test
+reproduces the SDK's old drop behavior and checks availability, telemetry,
+state and command-result queuing plus error propagation. Target compilation
+passes; verify live HA availability/data after pulling and re-uploading.

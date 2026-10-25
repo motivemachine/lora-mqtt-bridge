@@ -18,6 +18,7 @@
 #include "radio.h"
 #include "display.h"
 #include "discovery.h"
+#include "mqtt_output.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -51,7 +52,8 @@ uint32_t sent_at=0;
 constexpr uint32_t quiet_after_command_ms=35000; // never send a second motion during a normal stroke
 
 void publish(const char* topic,const char* data,bool retain=false) {
-  if (connected.load()) esp_mqtt_client_enqueue(mqtt,topic,data,0,0,retain,false);
+  if (connected.load() && mqtt_output::state(mqtt,topic,data,retain)<0)
+    ESP_LOGW(tag,"MQTT state queue failed for %s",topic);
 }
 void result(const char* value) { publish(gateway::result,value); }
 void report() {
