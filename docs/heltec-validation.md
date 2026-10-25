@@ -85,3 +85,19 @@ The finalized discovery firmware build passed without compiler warnings, using
 Temporary compile-only credentials were removed. The discovery builder produced
 6723 bytes of JSON, sent as one retained QoS-1 MQTT message (ESP-MQTT handles
 transport fragmentation).
+
+## First hardware boot: SPI lifecycle correction — 2026-10-25
+
+The first supplied hardware log showed a repeating abort in
+`RadioHal::spiTransfer`: ESP-IDF reported `invalid dev handle` before network
+startup. RadioLib `Module::init()` calls the HAL's virtual `init()` method;
+the adapter had only implemented `spiBegin()`, leaving the SPI handle null.
+
+The adapter now overrides `init()` / `term()` to initialize/release SPI, and
+repeated initialization is idempotent. The new lifecycle test calls those hooks
+through the base interface, then performs a transfer with a mock that rejects
+null handles. It reproduces the old adapter failure and passes with the fix.
+The existing radio simulations also pass, and the Heltec target compiles.
+Previous modem simulations did not exercise this lifecycle, so their passing
+results did not establish successful hardware startup. Re-upload and verify
+actual startup on the board; no hardware was flashed during this correction.

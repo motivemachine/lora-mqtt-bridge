@@ -13,6 +13,9 @@
 class RadioHal final : public RadioLibHal {
  public:
   RadioHal() : RadioLibHal(0,1,0,1,GPIO_INTR_POSEDGE,GPIO_INTR_NEGEDGE) {}
+  // RadioLib calls init()/term(), not spiBegin()/spiEnd() directly.
+  void init() override { spiBegin(); }
+  void term() override { spiEnd(); }
   void pinMode(uint32_t pin,uint32_t mode) override {
     if (pin==RADIOLIB_NC) return;
     gpio_config_t cfg={}; cfg.pin_bit_mask=1ULL<<pin;
@@ -55,6 +58,7 @@ class RadioHal final : public RadioLibHal {
     return esp_timer_get_time()-start;
   }
   void spiBegin() override {
+    if (device_) return; // safe if the radio initialization path runs twice
     spi_bus_config_t bus={}; bus.sclk_io_num=gateway::sck;
     bus.miso_io_num=gateway::miso; bus.mosi_io_num=gateway::mosi;
     bus.quadwp_io_num=-1; bus.quadhd_io_num=-1; bus.max_transfer_sz=512;

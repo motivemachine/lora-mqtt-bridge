@@ -11,6 +11,8 @@ constexpr int RADIOLIB_ERR_NONE=0,RADIOLIB_ERR_TX_TIMEOUT=-5,RADIOLIB_ERR_CRC_MI
 class RadioLibHal {
  public:
  RadioLibHal(int,int,int,int,int,int) {}
+ virtual void init() {}
+ virtual void term() {}
  virtual void pinMode(uint32_t,uint32_t)=0;
  virtual void digitalWrite(uint32_t,uint32_t)=0;
  virtual uint32_t digitalRead(uint32_t)=0;
