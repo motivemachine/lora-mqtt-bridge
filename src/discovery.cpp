@@ -129,8 +129,8 @@ char* discovery::build(const char* id,const char* bridge) {
   j=b.sensor(components,id,"packets","Gate received packets",bridge,nullptr,
              "{{ value_json.received_packets }}");
   b.str(j,"icon","mdi:counter");
-  j=b.entity(components,id,"command_result","sensor","Gate command result",bridge,nullptr);
-  b.str(j,"state_topic",gateway::result); b.str(j,"entity_category","diagnostic");
+  j=b.entity(components,id,"command_result","sensor","Last issued command",bridge,nullptr);
+  b.str(j,"state_topic",gateway::last_command); b.str(j,"entity_category","diagnostic");
 
   char* payload=b.good?cJSON_PrintUnformatted(root):nullptr;
   cJSON_Delete(root); return payload;

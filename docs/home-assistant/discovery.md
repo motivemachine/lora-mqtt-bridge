@@ -44,7 +44,7 @@ All 13 entities are grouped under one device:
 | Gate SNR | Last gate signal-to-noise ratio, dB |
 | Gate uptime | Whole hours reported by a valid fresh health frame |
 | Gate received packets | Valid packets received since this bridge boot |
-| Gate command result | Last bridge command result; not an actuation acknowledgement |
+| Last issued command | Last MQTT command accepted for transmission; not an actuation acknowledgement |
 
 Diagnostic entities may appear in the device's diagnostics area. Uptime currently
 shares battery-health validity, matching the existing telemetry implementation.
@@ -96,3 +96,8 @@ to implement this feature.
 References: [HA MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery),
 [MQTT cover](https://www.home-assistant.io/integrations/cover.mqtt/),
 [MQTT sensors](https://www.home-assistant.io/integrations/sensor.mqtt/).
+
+The last-command sensor preserves its existing `command_result` component/unique
+ID while changing its name and state topic. Its entity ID may therefore still end
+in `gate_command_result`; custom names may need manual adjustment in HA.
+See [dashboard toggle setup](dashboard-toggle.md).

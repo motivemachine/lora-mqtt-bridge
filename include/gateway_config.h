@@ -21,5 +21,6 @@ constexpr const char* telemetry="property/gate/telemetry";
 constexpr const char* state="property/gate/state";
 constexpr const char* availability="property/gate/availability";
 constexpr const char* battery_availability="property/gate/battery/availability";
+constexpr const char* last_command="property/gate/last_issued_command";
 constexpr const char* result="property/gate/command_result";
 }
