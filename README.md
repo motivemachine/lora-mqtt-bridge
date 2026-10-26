@@ -136,3 +136,5 @@ The display updates one page per loop pass to limit delays to radio polling.
 
 - [x] Replace discovered command-result display with **Last issued command**.
 - [x] Document a [large dashboard toggle showing gate state](docs/home-assistant/dashboard-toggle.md).
+
+- [x] Discover dedicated **Gate open** and **Gate close** buttons, independent of inferred-position availability.

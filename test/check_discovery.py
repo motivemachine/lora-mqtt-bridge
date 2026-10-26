@@ -5,7 +5,7 @@ from pathlib import Path
 
 payload = json.loads(Path(sys.argv[1]).read_text())
 components = payload['components']
-assert len(components) == 13
+assert len(components) == 15
 assert payload['device']['name'] == 'Driveway Gate Bridge'
 assert payload['device']['identifiers'] == ['lora-bridge-433-001122aabbcc']
 assert len({c['unique_id'] for c in components.values()}) == len(components)
@@ -37,4 +37,13 @@ assert components['command_result']['state_topic'] == 'property/gate/last_issued
 # Discovery config describes actions; it must not add restart/OTA/STOP controls.
 assert 'STOP' not in json.dumps(payload)
 assert components['command_result']['name'] == 'Last issued command'
-print('13 discovery entities, stable IDs, commands and availability checks passed.')
+
+for key, command in [('open', 'OPEN'), ('close', 'CLOSE')]:
+    button = components[key]
+    assert button['platform'] == 'button'
+    assert button['payload_press'] == command
+    assert button['name'] == 'Gate ' + key
+    assert [a['topic'] for a in button['availability']] == [
+        'property/bridge/433/availability', 'property/gate/availability']
+
+print('15 discovery entities, stable IDs, commands and availability checks passed.')

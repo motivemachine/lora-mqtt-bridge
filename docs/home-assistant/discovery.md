@@ -28,11 +28,13 @@ be adapted using the actual entity IDs assigned by your HA installation.
 
 ## Created entities
 
-All 13 entities are grouped under one device:
+All 15 entities are grouped under one device:
 
 | Entity | Role |
 |---|---|
 | Gate inferred | Cover with OPEN/CLOSE, no STOP or percentage-position control |
+| Gate open | Explicit OPEN command button; usable when inferred position is unknown |
+| Gate close | Explicit CLOSE command button; usable when inferred position is unknown |
 | Gate toggle | TOGGLE command button |
 | Gate refresh | Read-only STATUS request button |
 | Gate battery voltage | Remote gate voltage, suitable for HA history |
