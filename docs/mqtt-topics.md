@@ -58,3 +58,15 @@ battery connector is unused. Reported battery voltage is the remote gate's
 INA219 measurement, not a bridge battery. Use the canonical Pro Mini gate
 firmware in `dual-swing-gate-control/ChatGPT_Refactors`; the historical `gate/`
 snapshot in this repo is not the deployment source.
+
+## Last issued command
+
+`property/gate/last_issued_command` publishes `OPEN`, `CLOSE`, `TOGGLE`, or
+`STATUS` after a command received over MQTT is accepted for radio transmission.
+Home Assistant displays it as **Last issued command**. It is not an acknowledgement
+or proof of completed movement. Rejected commands, automatic startup/reconnect
+status requests, and local/HomeLink operation do not change this value.
+It starts as `NONE` after bridge reboot and is repeated every ten seconds and
+on reconnect/discovery refresh; it is not retained or saved to flash.
+The existing `property/gate/command_result` topic remains available for technical
+transmit/rejection diagnostics, but no longer drives the discovered sensor.

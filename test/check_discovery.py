@@ -33,7 +33,8 @@ assert components['voltage']['state_class'] == 'measurement'
 assert components['low_battery']['device_class'] == 'battery'
 assert components['link']['state_topic'] == 'property/gate/availability'
 assert components['fault']['entity_category'] == 'diagnostic'
-assert components['command_result']['state_topic'] == 'property/gate/command_result'
+assert components['command_result']['state_topic'] == 'property/gate/last_issued_command'
 # Discovery config describes actions; it must not add restart/OTA/STOP controls.
 assert 'STOP' not in json.dumps(payload)
+assert components['command_result']['name'] == 'Last issued command'
 print('13 discovery entities, stable IDs, commands and availability checks passed.')

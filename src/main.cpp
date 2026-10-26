@@ -19,6 +19,7 @@
 #include "display.h"
 #include "discovery.h"
 #include "mqtt_output.h"
+#include "last_issued_command.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -40,6 +41,7 @@ char bridge_availability[80],client_id[64];
 Radio radio;
 Display display;
 PacketLog packet_log;
+LastIssuedCommand last_command;
 uint8_t sequence=0;
 bool seen=false, have_state=false, have_battery=false, voltage_valid=false;
 uint32_t last_rx=0,last_battery=0,rx_count=0;
@@ -58,6 +60,7 @@ void publish(const char* topic,const char* data,bool retain=false) {
 void result(const char* value) { publish(gateway::result,value); }
 void report() {
   if (!connected.load() || !gateway::gate_enabled) return;
+  publish(gateway::last_command,last_command.value());
   const uint32_t age=now_ms()-last_rx;
   const bool alive=radio.healthy() && seen && age<gateway::stale_ms;
   const bool battery_fresh=alive && have_battery && now_ms()-last_battery<gateway::stale_ms;
@@ -236,6 +239,8 @@ extern "C" void app_main() {
         else if (recently_sent && now_ms()-sent_at<quiet_after_command_ms) result("rejected_busy");
         else if (request.op!=protocol::Status && (!seen || now_ms()-last_rx>=gateway::stale_ms)) result("rejected_gate_offline");
         else if (send(request.op)) {
+          last_command.accepted(request.op);
+          publish(gateway::last_command,last_command.value());
           result("transmitted_unconfirmed");
           if (request.op!=protocol::Status) {
             recently_sent=true; sent_at=now_ms();

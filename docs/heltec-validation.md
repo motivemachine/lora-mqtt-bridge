@@ -117,3 +117,13 @@ commands and the incoming motion queue are unchanged. The regression test
 reproduces the SDK's old drop behavior and checks availability, telemetry,
 state and command-result queuing plus error propagation. Target compilation
 passes; verify live HA availability/data after pulling and re-uploading.
+
+## Last issued MQTT command
+
+Native sanitizer tests cover initial `NONE`, all four accepted command values,
+invalid opcode handling and reboot reset. Discovery JSON and template tests
+confirm the existing 13 stable component IDs and new sensor name/state topic.
+Call-site review confirms the history changes only after the queued MQTT request
+passes rejection checks and `send(request.op)` succeeds; automatic STATUS and RX
+paths do not update it. Full Heltec V3 433 build uses dummy network configuration.
+Hardware flashing and dashboard operation remain to be checked on the installed unit.
