@@ -89,6 +89,13 @@ char* discovery::build(const char* id,const char* bridge) {
   b.str(j,"state_open","open"); b.str(j,"state_closed","closed");
   b.str(j,"state_opening","opening"); b.str(j,"state_closing","closing");
 
+  // Explicit direction controls must remain usable with an unknown position.
+  j=b.entity(components,id,"open","button","Gate open",bridge,gateway::availability);
+  b.str(j,"command_topic",gateway::command); b.str(j,"payload_press","OPEN"); b.flag(j,"retain",false);
+  b.str(j,"icon","mdi:gate-open");
+  j=b.entity(components,id,"close","button","Gate close",bridge,gateway::availability);
+  b.str(j,"command_topic",gateway::command); b.str(j,"payload_press","CLOSE"); b.flag(j,"retain",false);
+  b.str(j,"icon","mdi:gate");
   j=b.entity(components,id,"toggle","button","Gate toggle",bridge,gateway::availability);
   b.str(j,"command_topic",gateway::command); b.str(j,"payload_press","TOGGLE"); b.flag(j,"retain",false);
   j=b.entity(components,id,"refresh","button","Gate refresh",bridge,nullptr);

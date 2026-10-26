@@ -33,3 +33,10 @@ The card shows open/closed (or opening/closing/unavailable) from **Gate inferred
 a tap presses the MQTT **Gate toggle** button. Testing a tap will move the gate.
 
 Reference: [Home Assistant Button card](https://www.home-assistant.io/dashboards/button/).
+
+## Separate open and close cards
+
+Add a built-in Button card with **Gate open** as its entity and tap action
+**Perform action → button.press**, targeting **Gate open**. Repeat with
+**Gate close**. These are separate discovered button entities after flashing
+the updated bridge firmware; they do not need the inferred cover as a target.

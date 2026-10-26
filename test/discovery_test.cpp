@@ -24,7 +24,7 @@ int main() {
  assert(!discovery::build("","availability"));
  char* payload=discovery::build(id,"property/bridge/433/availability"); assert(payload);
  cJSON* root=cJSON_Parse(payload); assert(root);
- auto components=cJSON_GetObjectItemCaseSensitive(root,"components"); assert(cJSON_GetArraySize(components)==13);
+ auto components=cJSON_GetObjectItemCaseSensitive(root,"components"); assert(cJSON_GetArraySize(components)==15);
  auto gate=cJSON_GetObjectItemCaseSensitive(components,"gate");
  assert(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(gate,"payload_stop")));
  assert(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(gate,"retain")));

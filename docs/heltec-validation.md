@@ -127,3 +127,11 @@ Call-site review confirms the history changes only after the queued MQTT request
 passes rejection checks and `send(request.op)` succeeds; automatic STATUS and RX
 paths do not update it. Full Heltec V3 433 build uses dummy network configuration.
 Hardware flashing and dashboard operation remain to be checked on the installed unit.
+
+## Discrete direction buttons
+
+Discovery now has 15 components. Sanitized native tests exercise actual JSON
+construction, allocation failures, unique IDs and the OPEN/CLOSE button payloads.
+Both buttons require bridge and gate-link availability but do not require known
+position. Existing discovery template checks and the Heltec V3 433 build pass.
+No live MQTT command, gate movement or hardware upload was performed.

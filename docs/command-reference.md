@@ -173,3 +173,17 @@ It starts as `NONE` after bridge reboot and is repeated every ten seconds and
 on reconnect/discovery refresh; it is not retained or saved to flash.
 The existing `property/gate/command_result` topic remains available for technical
 transmit/rejection diagnostics, but no longer drives the discovered sensor.
+
+## Explicit Home Assistant direction buttons
+
+Discovery provides **Gate open** and **Gate close** button entities in addition
+to the inferred cover, toggle and refresh controls. They publish non-retained
+`OPEN` and `CLOSE` to `property/gate/set` at QoS 0. Availability depends on the
+bridge and gate link, not on knowing the inferred position. Existing command
+expiry, movement cooldown and gate protections still apply.
+
+The gate's `ChatGPT_Refactors` firmware permits explicit direction commands even
+if the assumed position already matches. This can recover a partial stroke or
+incorrect assumption, but cannot guarantee a mechanical fault is cleared or
+verify the actual endpoint: position remains inferred. Commands while the gate
+is moving are ignored. No gate firmware change is required for these buttons.
