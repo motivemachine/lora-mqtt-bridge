@@ -1,5 +1,19 @@
 # Heltec LoRa–MQTT gate bridge
 
+## AHT30 environmental telemetry feature branch
+
+This branch adds environmental telemetry for the gate's AHT30 sensor. The
+bridge decodes the separate LoRa 0x84 packet and publishes temperature and
+humidity as JSON on `property/gate/environment`. Home Assistant MQTT Discovery
+adds temperature (°C) and humidity (%) sensor entities under the existing gate
+device. Their availability follows environmental packet freshness separately
+from gate status, so missing environment reports do not make the gate offline.
+
+**Progress:** bridge and gate firmware builds, protocol tests, and generated
+discovery checks pass. Validation against the actual Home Assistant broker and
+physical LoRa hardware remains pending. No hardware has been flashed as part of
+this work. See [protocol](docs/radio-protocol.md) and [discovery details](docs/home-assistant/discovery.md).
+
 This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
 433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
 No external peripherals or battery are required. The onboard OLED shows a
@@ -46,9 +60,9 @@ transmit fails closed without retrying the command. See the
 - [MQTT topics and Home Assistant setup](docs/mqtt-topics.md)
 - [Gate protocol and health packets](docs/radio-protocol.md)
 - [Heltec validation and bench checklist](docs/heltec-validation.md)
-- [Canonical gate controller firmware](http://localhost:3000/cale/dual-swing-gate-control/src/branch/ChatGPT_Refactors/software)
+- [Canonical gate controller firmware](http://localhost:3000/cale/dual-swing-gate-control/src/branch/feature/aht30-environment/software)
 
-The canonical gate firmware is in `dual-swing-gate-control/ChatGPT_Refactors`,
+The canonical gate firmware for this feature is in `dual-swing-gate-control/feature/aht30-environment`,
 using the Pro Mini 3.3 V / 8 MHz. `gate/` and `reference/` here are historical
 snapshots, not the gate deployment source. Do not use their old Pro Micro build
 profile. Gate position is inferred; the canonical gate assumes CLOSED at boot.
@@ -99,7 +113,7 @@ gate firmware; the board's band name does not specify its exact operating freque
 - [x] Add manual Home Assistant package with inferred state, battery history and low-battery/link warnings.
 - [x] Add automatic Home Assistant device discovery with stable IDs, startup/reconnect refresh and per-entity availability.
 - [ ] Verify discovery against the actual Home Assistant/MQTT installation.
-- [x] Add updated gate firmware with hourly health/status and battery telemetry.
+- [x] Add updated gate firmware with hourly health/status, battery and AHT30 environmental telemetry.
 - [ ] Confirm battery thresholds/calibration and verify the gate target build and hardware.
 - [x] Add command validation, retained-delivery rejection, volatile expiring commands and no motion retries; broker/publisher configuration and bench testing remain.
 - [ ] Validate end-to-end gate operation while preserving the controller's local protections.
