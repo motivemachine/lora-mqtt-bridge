@@ -133,6 +133,18 @@ char* discovery::build(const char* id,const char* bridge) {
            "{{ value_json.snr }}","dB");
   b.sensor(components,id,"uptime","Gate uptime",bridge,gateway::battery_availability,
            "{{ value_json.gate_uptime_hours }}","h","duration");
+  j=b.entity(components,id,"temperature","sensor","Gate temperature",bridge,
+             "property/gate/environment/availability");
+  b.str(j,"state_topic","property/gate/environment");
+  b.str(j,"value_template","{{ value_json.temperature_c }}");
+  b.str(j,"unit_of_measurement","°C"); b.str(j,"device_class","temperature");
+  b.str(j,"state_class","measurement");
+  j=b.entity(components,id,"humidity","sensor","Gate humidity",bridge,
+             "property/gate/environment/availability");
+  b.str(j,"state_topic","property/gate/environment");
+  b.str(j,"value_template","{{ value_json.humidity }}");
+  b.str(j,"unit_of_measurement","%"); b.str(j,"device_class","humidity");
+  b.str(j,"state_class","measurement");
   j=b.sensor(components,id,"packets","Gate received packets",bridge,nullptr,
              "{{ value_json.received_packets }}");
   b.str(j,"icon","mdi:counter");

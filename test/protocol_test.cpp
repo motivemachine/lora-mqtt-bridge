@@ -33,6 +33,14 @@ int main() {
   assert(decode(frame,n,t) && t.fault==2 && t.position==2);
   uint8_t low[]={0}; n=encode(frame,bridge,gate,1,LowBattery,low,1);
   assert(decode(frame,n,t) && t.battery_low && !t.battery_valid);
+  uint8_t env[]={0x9c,0xff,0x6d,0x02}; // -10.0 C, 62.1 %
+  n=encode(frame,bridge,gate,9,Environment,env,4);
+  assert(n==11 && decode(frame,n,t) && t.temperature_tenths_c==-100 && t.humidity_tenths_pct==621);
+  env[0]=0x5e; env[1]=0x01; // 35.0 C
+  n=encode(frame,bridge,gate,10,Environment,env,4); assert(decode(frame,n,t) && t.temperature_tenths_c==350);
+  env[2]=0xe9; env[3]=0x03; n=encode(frame,bridge,gate,10,Environment,env,4);
+  assert(!decode(frame,n,t)); // invalid humidity
+  env[2]=0; env[3]=0; n=encode(frame,bridge,gate,10,Environment,env,4); assert(decode(frame,n,t));
   n=encode(frame,bridge,gate,1,0xff); assert(!decode(frame,n,t));
   assert(encode(frame,bridge,gate,1,Health,health,6)==0);
   assert(encode(frame,bridge,gate,1,Health,nullptr,1)==0);

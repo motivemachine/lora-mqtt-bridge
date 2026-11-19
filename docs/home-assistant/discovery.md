@@ -28,7 +28,7 @@ be adapted using the actual entity IDs assigned by your HA installation.
 
 ## Created entities
 
-All 15 entities are grouped under one device:
+All 17 entities are grouped under one device:
 
 | Entity | Role |
 |---|---|
@@ -38,6 +38,8 @@ All 15 entities are grouped under one device:
 | Gate toggle | TOGGLE command button |
 | Gate refresh | Read-only STATUS request button |
 | Gate battery voltage | Remote gate voltage, suitable for HA history |
+| Gate temperature | Remote AHT30 temperature in °C; Home Assistant can display °F using its temperature unit preference |
+| Gate humidity | Remote AHT30 relative humidity in % |
 | Gate low battery | Remote gate low-battery indicator |
 | Gate link | Recent RF reception / link status |
 | Gate fault | Text: none, overcurrent, low_drive_voltage, sensor_missing or unknown |
@@ -70,6 +72,9 @@ State is refreshed periodically, so a late HA subscription catches the next repo
 Every entity requires bridge availability. Cover, battery and radio diagnostics
 also use their appropriate gate/state/battery availability, all combined with
 `availability_mode: all`. A live bridge cannot make expired gate voltage healthy.
+Temperature and humidity additionally use their own environmental packet
+freshness topic. Environmental packet loss therefore marks only those two
+entities unavailable and does not make gate status offline.
 Unknown boot/command-pending position is unavailable; reported closed/open is
 still inferred. The canonical gate assumes CLOSED at startup without endpoint
 sensors. Discovery does not change the 150-minute gate/battery expiry thresholds.

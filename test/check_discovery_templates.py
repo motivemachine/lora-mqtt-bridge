@@ -10,6 +10,8 @@ env = Environment(undefined=StrictUndefined)
 def render(key, packet):
     return env.from_string(entities[key]['value_template']).render(value_json=packet)
 
+assert render('temperature', {'temperature_c': -4.2}) == '-4.2'
+assert render('humidity', {'humidity': 62.1}) == '62.1'
 assert render('voltage', {'battery_voltage': 12.67}) == '12.67'
 assert render('voltage', {'battery_voltage': None}) == 'None'
 assert render('low_battery', {'low_battery': True}) == 'ON'

@@ -23,7 +23,9 @@ class PacketLog {
       if (t.battery_valid) snprintf(text,sizeof(text),"RX BAT %u.%02uV%s",t.battery_mv/1000,
                                    (t.battery_mv%1000)/10,t.battery_low?" LOW":"");
       else snprintf(text,sizeof(text),"RX BAT UNKNOWN");
-    } else if (t.opcode==protocol::LowBattery) snprintf(text,sizeof(text),"RX LOW BATTERY");
+    } else if (t.opcode==protocol::Environment) snprintf(text,sizeof(text),"RX ENV T%d H%u",
+                    t.temperature_tenths_c,t.humidity_tenths_pct);
+    else if (t.opcode==protocol::LowBattery) snprintf(text,sizeof(text),"RX LOW BATTERY");
     else if (t.opcode==protocol::Fault || t.fault) {
       const char* name=t.fault==1?"OVERCURRENT":t.fault==2?"LOW DRIVE":t.fault==3?"SENSOR":"UNKNOWN";
       snprintf(text,sizeof(text),"RX FAULT %s",name);

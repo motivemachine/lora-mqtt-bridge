@@ -5,7 +5,7 @@ from pathlib import Path
 
 payload = json.loads(Path(sys.argv[1]).read_text())
 components = payload['components']
-assert len(components) == 15
+assert len(components) == 17
 assert payload['device']['name'] == 'Driveway Gate Bridge'
 assert payload['device']['identifiers'] == ['lora-bridge-433-001122aabbcc']
 assert len({c['unique_id'] for c in components.values()}) == len(components)
@@ -27,6 +27,16 @@ assert components['refresh']['payload_press'] == 'STATUS'
 assert components['gate']['availability'][1]['topic'] == 'property/gate/state/availability'
 assert components['voltage']['availability'][1]['topic'] == 'property/gate/battery/availability'
 assert components['low_battery']['availability'][1]['topic'] == 'property/gate/low_battery/availability'
+assert components['temperature']['state_topic'] == 'property/gate/environment'
+assert components['temperature']['unit_of_measurement'] == '°C'
+assert components['temperature']['device_class'] == 'temperature'
+assert components['temperature']['state_class'] == 'measurement'
+assert components['humidity']['state_topic'] == 'property/gate/environment'
+assert components['humidity']['unit_of_measurement'] == '%'
+assert components['humidity']['device_class'] == 'humidity'
+assert components['humidity']['state_class'] == 'measurement'
+assert components['temperature']['availability'][1]['topic'] == 'property/gate/environment/availability'
+assert components['humidity']['availability'][1]['topic'] == 'property/gate/environment/availability'
 assert components['voltage']['unit_of_measurement'] == 'V'
 assert components['voltage']['device_class'] == 'voltage'
 assert components['voltage']['state_class'] == 'measurement'
@@ -46,4 +56,4 @@ for key, command in [('open', 'OPEN'), ('close', 'CLOSE')]:
     assert [a['topic'] for a in button['availability']] == [
         'property/bridge/433/availability', 'property/gate/availability']
 
-print('15 discovery entities, stable IDs, commands and availability checks passed.')
+print('17 discovery entities, stable IDs, commands and availability checks passed.')

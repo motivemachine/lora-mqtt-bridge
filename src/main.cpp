@@ -44,10 +44,13 @@ PacketLog packet_log;
 LastIssuedCommand last_command;
 uint8_t sequence=0;
 bool seen=false, have_state=false, have_battery=false, voltage_valid=false;
-uint32_t last_rx=0,last_battery=0,rx_count=0;
+bool have_environment=false;
+uint32_t last_rx=0,last_battery=0,last_environment=0,rx_count=0;
 uint8_t position=2,motion=0,fault=0;
 bool battery_low=false;
 uint16_t battery_mv=0,gate_uptime=0;
+int16_t temperature_tenths_c=0;
+uint16_t humidity_tenths_pct=0;
 int rssi=0; float snr=0;
 bool recently_sent=false;
 uint32_t sent_at=0;
@@ -69,6 +72,8 @@ void report() {
           (position!=2 || motion!=0)?"online":"offline",true);
   publish(gateway::battery_availability,battery_fresh && voltage_valid?"online":"offline",true);
   publish("property/gate/low_battery/availability",battery_fresh?"online":"offline",true);
+  const bool environment_fresh=radio.healthy() && have_environment && now_ms()-last_environment<gateway::stale_ms;
+  publish("property/gate/environment/availability",environment_fresh?"online":"offline",true);
   if (alive && have_state) {
     const char* state=motion==1?"opening":motion==2?"closing":
                        position==1?"open":position==0?"closed":"unknown";
@@ -92,6 +97,16 @@ void report() {
   char* text=cJSON_PrintUnformatted(j);
   if (text) { publish(gateway::telemetry,text); cJSON_free(text); }
   cJSON_Delete(j);
+  if (environment_fresh) {
+    cJSON* env=cJSON_CreateObject();
+    if (env) {
+      cJSON_AddNumberToObject(env,"temperature_c",temperature_tenths_c/10.0);
+      cJSON_AddNumberToObject(env,"humidity",humidity_tenths_pct/10.0);
+      char* payload=cJSON_PrintUnformatted(env);
+      if (payload) { publish("property/gate/environment",payload); cJSON_free(payload); }
+      cJSON_Delete(env);
+    }
+  }
 }
 void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
   auto e=static_cast<esp_mqtt_event_handle_t>(data);
@@ -218,7 +233,13 @@ extern "C" void app_main() {
       protocol::Telemetry t;
       if (n && protocol::decode(bytes,n,t)) {
         packet_log.rx(t,now_ms());
-        seen=true; last_rx=now_ms(); ++rx_count;
+        ++rx_count;
+        if (t.opcode!=protocol::Environment) { seen=true; last_rx=now_ms(); }
+        if (t.opcode==protocol::Environment) {
+          have_environment=true; last_environment=now_ms();
+          temperature_tenths_c=t.temperature_tenths_c;
+          humidity_tenths_pct=t.humidity_tenths_pct;
+        }
         if (t.opcode==protocol::State || t.opcode==protocol::Fault) {
           have_state=true; position=t.position; motion=t.motion; fault=t.fault;
         }

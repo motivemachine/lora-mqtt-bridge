@@ -17,6 +17,7 @@ Gate address = 0x13, bridge = 0x25. CRC and fixed addresses provide no authentic
 | 81 | fault | fault, position (2 bytes) |
 | 82 | legacy low battery | position (1 byte); no numeric voltage |
 | 83 | health extension | battery_mV LE16, flags, uptime_hours LE16 (5 bytes) |
+| 84 | environmental telemetry | signed temperature tenths °C LE16, relative humidity tenths % LE16 (4 bytes) |
 
 Position: 0 closed, 1 open, 2 unknown. Motion: 0 idle, 1 opening, 2 closing.
 Fault: 0 none, 1 overcurrent, 2 low drive voltage, 3 sensor missing.
@@ -25,6 +26,11 @@ Invalid voltage is encoded as zero with flags zero. Uptime hours wraps at 65536.
 Health proves firmware progressed to the idle telemetry path, not that the
 mechanism, sensors, or solar charger are fully functional. CRC8 detects common
 corruption, but neither it nor the 8-bit sequence protects against replay.
+
+After a status response, an available AHT30 is sent in a separate 0x84 frame.
+Temperature is signed two's-complement tenths °C; humidity is tenths %. The
+bridge decodes this independently, so lost environmental frames do not refresh
+gate status availability.
 
 Radio: 430 MHz, SF7, BW125 kHz, CR4/5, explicit headers, preamble 8,
 sync word 0x12, normal IQ, hardware packet CRC off; software CRC8 always on.
