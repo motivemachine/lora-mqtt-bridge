@@ -1,5 +1,27 @@
 # Heltec LoRa–MQTT gate bridge
 
+## MQTT correction based on the currently deployed gate-device build
+
+`fix/deployed-gate-relay-mqtt` starts from deployed commit **c56eb40**
+(`feature/gate-device-activity`), preserving the separate Driveway Gate device,
+gate and bridge Activity feeds, relay support and OTA/rollback. The source of
+that deployment is now also preserved on Gitea. `main` at 3185b3e is older and
+does not include the gate-device migration.
+
+This branch corrects delayed/outdated HA relay indications
+while the OLED and physical outputs already show the latest state. State reports
+now use bounded latest-value mailboxes and a dedicated publisher task instead of
+queuing every historical QoS-0 snapshot. See [cause, tests and rollout checks](docs/mqtt-state-backlog.md).
+
+- [x] Preserve and use exact deployed source c56eb40; keep gate/bridge activity and device separation.
+- [x] Review relay HA activity and trace the MQTT outbox bottleneck.
+- [x] Preserve large 20-event activity JSON in separate bounded mailboxes and reserve publisher stack for fragmented transport.
+- [x] Coalesce pending values per topic, suppress unchanged reports, isolate
+      network writes from radio polling, and refresh current state after reconnect/HA birth.
+- [x] Test rapid state changes, failed sends, reconnects, fairness and existing radio/protocol/discovery behavior; build Heltec firmware.
+- [ ] Run a fresh physical OTA health trial with this correctly based image and verify fast STATUS/rapid ON/OFF synchronization in HA. The earlier wrong-baseline trial failed; its cause is unconfirmed without device logs.
+
+
 `main` is the maintained Heltec bridge implementation. The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain separate on `feature/aht30-environment`.
 
 This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its

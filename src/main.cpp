@@ -60,7 +60,7 @@ constexpr uint32_t quiet_after_command_ms=35000; // never send a second motion d
 
 void publish(const char* topic,const char* data,bool retain=false) {
   if (connected.load() && mqtt_output::state(mqtt,topic,data,retain)<0)
-    ESP_LOGW(tag,"MQTT state queue failed for %s",topic);
+    ESP_LOGW(tag,"MQTT latest-state update failed for %s",topic);
 }
 using activity::Node;
 const char* gateOp(uint8_t op) {
@@ -178,7 +178,7 @@ void report() {
 void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
   auto e=static_cast<esp_mqtt_event_handle_t>(data);
   if (id==MQTT_EVENT_CONNECTED) {
-    generation.fetch_add(1); connected=true;
+    generation.fetch_add(1); mqtt_output::connection(true); connected=true;
     if (gateway::gate_enabled) {
       esp_mqtt_client_subscribe(mqtt,gateway::command,0);
       esp_mqtt_client_subscribe(mqtt,relay_bridge::status_command,0);
@@ -189,11 +189,12 @@ void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
     discovery_requested=true;
     refresh=true;
   } else if (id==MQTT_EVENT_DISCONNECTED) {
-    connected=false; generation.fetch_add(1); xQueueReset(commands); xQueueReset(relay_commands);
+    connected=false; mqtt_output::connection(false); generation.fetch_add(1); xQueueReset(commands); xQueueReset(relay_commands);
   } else if (id==MQTT_EVENT_DATA && gateway::gate_enabled) {
     // HA birth causes metadata/state refresh only, never a LoRa command.
     if (discovery::online(e->topic,e->topic_len,e->data,e->data_len,e->total_data_len,e->current_data_offset)) {
       discovery_requested=true;
+      mqtt_output::refresh();
       return;
     }
     if (relay_bridge::commandTopic(e->topic,e->topic_len)) {
@@ -265,6 +266,7 @@ void start_network() {
   cfg.network.timeout_ms=3000;
   mqtt=esp_mqtt_client_init(&cfg);
   ESP_ERROR_CHECK(mqtt?ESP_OK:ESP_FAIL);
+  mqtt_output::begin(mqtt);
   ESP_ERROR_CHECK(esp_mqtt_client_register_event(mqtt,MQTT_EVENT_ANY,mqtt_event,nullptr));
   ESP_ERROR_CHECK(esp_mqtt_client_start(mqtt));
 }
