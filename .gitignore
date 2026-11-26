@@ -14,3 +14,8 @@ build/
 managed_components/
 dependencies.lock
 sdkconfig.heltec_*
+
+# Local bridge OTA provisioning material
+/bridge-ota-key.pem
+/bridge-ota-public.pem
+/bridge-config.bin

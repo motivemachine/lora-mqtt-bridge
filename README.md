@@ -16,6 +16,9 @@ the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 
 ## Setup and USB build/upload
 
+For OTA firmware, follow the [USB bootstrap and update guide](docs/bridge-ota.md).
+It covers provisioning, signed application updates, and recovery.
+
 1. Use the actual **433 MHz version** with a suitable LoRa antenna attached.
    Firmware remains at **430 MHz** to match the gate. Confirm your supplied RF
    variant supports that frequency; changing firmware does not change its RF hardware.
@@ -55,8 +58,7 @@ using the Pro Mini 3.3 V / 8 MHz. `gate/` and `reference/` here are historical
 snapshots, not the gate deployment source. Do not use their old Pro Micro build
 profile. Gate position is inferred; the canonical gate assumes CLOSED at boot.
 Numeric battery readings require the gate health extension. No hardware was
-flashed or actuated while preparing this port. OTA and rolling-code security
-remain deferred.
+flashed or actuated while preparing this port. Rolling-code security remains deferred.
 
 ## Heltec port checklist
 
@@ -109,7 +111,8 @@ gate firmware; the board's band name does not specify its exact operating freque
 
 ### Much later
 
-- [ ] Add authenticated bridge OTA with two application slots and failed-update rollback, so future firmware can add MQTT commands, telemetry fields, discovery definitions and device handlers over Wi-Fi. The current single-slot layout must change; remote gate/device firmware updates remain separate. Deferred until much later.
+- [x] Add signed bridge application OTA with two slots and failed-update rollback.
+- [ ] Verify OTA slot changes and rollback on the Heltec bench unit.
 - [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
 
 ## Historical custom hardware designs

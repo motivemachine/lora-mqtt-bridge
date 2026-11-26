@@ -20,11 +20,8 @@
 #include "discovery.h"
 #include "mqtt_output.h"
 #include "last_issued_command.h"
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#include "secrets.example.h"
-#endif
+#include "bridge_config.h"
+#include "bridge_ota.h"
 
 namespace {
 const char* tag="bridge";
@@ -39,6 +36,7 @@ bool discovery_attempted=false;
 struct Request { uint8_t op; uint32_t at, generation; };
 char bridge_availability[80],client_id[64];
 Radio radio;
+BridgeConfig network_config;
 Display display;
 PacketLog packet_log;
 LastIssuedCommand last_command;
@@ -120,6 +118,7 @@ void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
     if (e->data_len==6 && !memcmp(e->data,"TOGGLE",6)) op=protocol::Toggle;
     if (e->data_len==6 && !memcmp(e->data,"STATUS",6)) op=protocol::Status;
     if (!op) { result("rejected_command"); return; }
+    if (bridge_ota::commandsPaused()) { result("rejected_busy"); return; }
     Request request{op,now_ms(),generation.load()};
     if (xQueueSend(commands,&request,0)!=pdTRUE) result("rejected_busy");
   }
@@ -134,8 +133,8 @@ void start_network() {
   wifi_init_config_t init=WIFI_INIT_CONFIG_DEFAULT(); ESP_ERROR_CHECK(esp_wifi_init(&init));
   ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT,ESP_EVENT_ANY_ID,wifi_event,nullptr));
   wifi_config_t wifi={};
-  snprintf(reinterpret_cast<char*>(wifi.sta.ssid),sizeof(wifi.sta.ssid),"%s",WIFI_SSID);
-  snprintf(reinterpret_cast<char*>(wifi.sta.password),sizeof(wifi.sta.password),"%s",WIFI_PASSWORD);
+  memcpy(wifi.sta.ssid, network_config.ssid, strlen(network_config.ssid));
+  memcpy(wifi.sta.password, network_config.wifi_password, strlen(network_config.wifi_password));
   ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
   ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA,&wifi));
   ESP_ERROR_CHECK(esp_wifi_start());
@@ -144,10 +143,10 @@ void start_network() {
            GATEWAY_BAND,mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
   snprintf(bridge_availability,sizeof(bridge_availability),"property/bridge/%d/availability",GATEWAY_BAND);
   esp_mqtt_client_config_t cfg={};
-  cfg.broker.address.hostname=MQTT_HOST; cfg.broker.address.port=MQTT_PORT;
+  cfg.broker.address.hostname=network_config.mqtt_host; cfg.broker.address.port=network_config.mqtt_port;
   cfg.broker.address.transport=MQTT_TRANSPORT_OVER_TCP;
-  cfg.credentials.client_id=client_id; cfg.credentials.username=MQTT_USERNAME;
-  cfg.credentials.authentication.password=MQTT_PASSWORD;
+  cfg.credentials.client_id=client_id; cfg.credentials.username=network_config.mqtt_username[0]?network_config.mqtt_username:nullptr;
+  cfg.credentials.authentication.password=network_config.mqtt_password[0]?network_config.mqtt_password:nullptr;
   cfg.session.protocol_ver=MQTT_PROTOCOL_V_3_1_1;
   cfg.session.disable_clean_session=false; cfg.session.keepalive=30;
   cfg.session.last_will.topic=bridge_availability; cfg.session.last_will.msg="offline";
@@ -167,6 +166,7 @@ bool send(uint8_t op) {
 }
 }
 extern "C" void app_main() {
+  bridge_ota::beginTrial();
   esp_err_t err=nvs_flash_init();
   if (err==ESP_ERR_NVS_NO_FREE_PAGES || err==ESP_ERR_NVS_NEW_VERSION_FOUND) {
     ESP_ERROR_CHECK(nvs_flash_erase()); err=nvs_flash_init();
@@ -177,11 +177,18 @@ extern "C" void app_main() {
   if (gateway::gate_enabled) {
     if (!radio.begin()) ESP_LOGE(tag,"Heltec SX1262 initialization failed: gate commands disabled");
   } else ESP_LOGW(tag,"915 MHz transport not selected; no gate commands or radio TX");
-  if (!strcmp(WIFI_SSID,"CHANGE_ME")) {
-    ESP_LOGE(tag,"Configure ignored include/secrets.h before connecting");
+  if (!loadBridgeConfig(network_config)) {
+    ESP_LOGE(tag,"Provision bridge network settings over USB before connecting");
+    // Keep servicing the rollback deadline if an update lost its configuration.
+    while (bridge_ota::commandsPaused()) {
+      vTaskDelay(pdMS_TO_TICKS(1000));
+      bridge_ota::observeHealth(false);
+    }
     return;
   }
   start_network();
+  const bool ota_ready = bridge_ota::startServer(network_config.ota_public_key,
+                                                network_config.ota_public_key_size);
   uint32_t reported=now_ms();
   for (;;) {
     if (connected.load() && discovery_requested.load() &&
@@ -235,6 +242,7 @@ extern "C" void app_main() {
       if (xQueueReceive(commands,&request,0)==pdTRUE) {
         if (!connected.load() || request.generation!=generation.load() ||
             now_ms()-request.at>gateway::command_ttl_ms) result("rejected_expired");
+        else if (bridge_ota::commandsPaused()) result("rejected_busy");
         else if (!radio.healthy()) result("rejected_radio_offline");
         else if (recently_sent && now_ms()-sent_at<quiet_after_command_ms) result("rejected_busy");
         else if (request.op!=protocol::Status && (!seen || now_ms()-last_rx>=gateway::stale_ms)) result("rejected_gate_offline");
@@ -252,6 +260,9 @@ extern "C" void app_main() {
     }
     if (now_ms()-reported>=10000) { reported=now_ms(); report(); }
     display.service(packet_log,now_ms());
+    bridge_ota::observeHealth(ota_ready && connected.load() && radio.healthy());
+    bridge_ota::rebootWhenIdle(radio.idle() &&
+        (!recently_sent || now_ms() - sent_at >= quiet_after_command_ms));
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }

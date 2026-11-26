@@ -8,6 +8,7 @@ class Radio {
   size_t receive(uint8_t* bytes,size_t capacity,int& rssi,float& snr);
   bool takeTxResult(uint8_t& op,bool& success);
   bool healthy() const { return ok_; }
+  bool idle() const { return !ok_ || !transmitting_; }
  private:
   bool listen();
   bool check(int16_t result,const char* operation);
