@@ -1,24 +1,58 @@
-#include "mqtt_output.h"
 #include <assert.h>
 #include <string.h>
-static int calls=0,queued=0,qos_value=-1,retain_value=-1;
-static const char* queued_topic=nullptr;
-static bool fail=false;
-int esp_mqtt_client_enqueue(void* client,const char* topic,const char* data,int length,int qos,int retain,bool store) {
- assert(client && topic && data && length==0);
- ++calls;
- // ESP-IDF 5.4 mqtt_client.c: QoS 0 is not queued without the store flag.
- if ((qos==0 && !store) || fail) return -1;
- ++queued; qos_value=qos; retain_value=retain; queued_topic=topic; return 0;
+#include <string>
+#include <vector>
+#include <stdio.h>
+#include "../src/mqtt_output.cpp"
+int locked=0;
+void (*task_function)(void*)=nullptr;
+struct Sent { std::string topic,data; bool retain; };
+std::vector<Sent> sent;
+bool fail=false,update_during_publish=false,disconnect_during_publish=false;
+int esp_mqtt_client_publish(void* handle,const char* topic,const char* data,int length,int qos,int retain) {
+  assert(handle && topic && data && length==0 && qos==0);
+  assert(!locked); // never hold mailbox mutex across a blocking MQTT call
+  if (update_during_publish) {
+    update_during_publish=false;
+    assert(mqtt_output::state(handle,topic,"OFF",retain)==0);
+  }
+  if (disconnect_during_publish) {
+    disconnect_during_publish=false; mqtt_output::connection(false);
+  }
+  if (fail) return -1;
+  sent.push_back({topic,data,bool(retain)}); return 0;
 }
 int main() {
- void* client=reinterpret_cast<void*>(1);
- assert(esp_mqtt_client_enqueue(client,"old","online",0,0,1,false)==-1 && queued==0);
- assert(mqtt_output::state(client,"property/bridge/433/availability","online",true)==0);
- assert(queued==1 && qos_value==0 && retain_value==1);
- assert(!strcmp(queued_topic,"property/bridge/433/availability"));
- assert(mqtt_output::state(client,"property/gate/telemetry","{}")>=0 && queued==2 && retain_value==0);
- assert(mqtt_output::state(client,"property/gate/state","closed")>=0 && queued==3);
- assert(mqtt_output::state(client,"property/gate/command_result","transmitted_unconfirmed")>=0 && queued==4);
- fail=true; assert(mqtt_output::state(client,"property/gate/state","open")<0 && queued==4);
+  void* handle=reinterpret_cast<void*>(1);
+  mqtt_output::begin(handle); assert(task_function && worker);
+  assert(mqtt_output::state(handle,"state","ON")<0); // disconnected
+  mqtt_output::connection(true);
+  assert(mqtt_output::state(handle,"availability","online",true)==0);
+  assert(mqtt_output::state(handle,"r1","ON")==0);
+  assert(mqtt_output::state(handle,"r1","OFF")==0);
+  assert(mqtt_output::state(handle,"r1","OFF")==0);
+  assert(mqtt_output::state(handle,"result","transmitted_unconfirmed")==0);
+  assert(mqtt_output::state(handle,"result","confirmed")==0);
+  while (publishOne()) {}
+  assert(sent.size()==3);
+  assert(sent[0].retain && sent[0].data=="online");
+  assert(sent[1].topic=="r1" && sent[1].data=="OFF");
+  assert(sent[2].data=="confirmed");
+  // Periodic/repeated identical reports must not fill an outbox.
+  for (int i=0;i<10000;++i) assert(mqtt_output::state(handle,"r1","OFF")==0);
+  assert(!publishOne() && sent.size()==3);
+  // Refresh after HA birth deliberately republishes the current snapshot.
+  mqtt_output::refresh(); while (publishOne()) {} assert(sent.size()==6);
+  // A failed in-flight ON cannot overwrite an OFF produced during the stall.
+  assert(mqtt_output::state(handle,"r1","ON")==0);
+  fail=true; update_during_publish=true; assert(!publishOne());
+  fail=false; assert(publishOne()); assert(sent.back().data=="OFF");
+  assert(!publishOne());
+  // Connection loss discards pending old state and fails stale retries.
+  mqtt_output::state(handle,"r1","ON"); fail=true; disconnect_during_publish=true;
+  assert(!publishOne()); fail=false;
+  mqtt_output::connection(true); assert(!publishOne());
+  mqtt_output::state(handle,"r1","OFF"); assert(publishOne() && sent.back().data=="OFF");
+  assert(mqtt_output::state(reinterpret_cast<void*>(2),"r1","ON")<0);
+  puts("PASS: worker isolation, latest ON/OFF only, duplicate suppression, HA refresh, network failure, disconnect generation");
 }

@@ -1,5 +1,19 @@
 # Heltec LoRa–MQTT gate bridge
 
+## MQTT state delay correction on this branch
+
+`fix/relay-mqtt-state-backlog` corrects delayed/outdated HA relay indications
+while the OLED and physical outputs already show the latest state. State reports
+now use bounded latest-value mailboxes and a dedicated publisher task instead of
+queuing every historical QoS-0 snapshot. See [cause, tests and rollout checks](docs/mqtt-state-backlog.md).
+
+- [x] Review relay HA activity and trace the MQTT outbox bottleneck.
+- [x] Coalesce pending values per topic, suppress unchanged reports, isolate
+      network writes from radio polling, and refresh current state after reconnect/HA birth.
+- [x] Test rapid state changes, failed sends, reconnects, fairness and existing radio/protocol/discovery behavior; build Heltec firmware.
+- [ ] Update the installed bridge and verify fast STATUS/rapid ON/OFF synchronization in HA.
+
+
 `main` is the maintained Heltec bridge implementation. The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain separate on `feature/aht30-environment`.
 
 This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
