@@ -15,6 +15,7 @@
 #include "cJSON.h"
 #include "gateway_config.h"
 #include "gate_protocol.h"
+#include "relay_bridge.h"
 #include "radio.h"
 #include "display.h"
 #include "discovery.h"
@@ -30,7 +31,10 @@ namespace {
 const char* tag="bridge";
 uint32_t now_ms() { return uint32_t(esp_timer_get_time()/1000); }
 esp_mqtt_client_handle_t mqtt=nullptr;
-QueueHandle_t commands=nullptr;
+QueueHandle_t commands=nullptr, relay_commands=nullptr;
+relay_bridge::Node relay_node;
+bool relay_refresh=false, last_tx_relay=false;
+uint32_t relay_generation=0;
 std::atomic<bool> connected{false}, refresh{false};
 std::atomic<uint32_t> generation{0};
 std::atomic<bool> discovery_requested{false};
@@ -58,6 +62,34 @@ void publish(const char* topic,const char* data,bool retain=false) {
     ESP_LOGW(tag,"MQTT state queue failed for %s",topic);
 }
 void result(const char* value) { publish(gateway::result,value); }
+void reportRelay() {
+  if (!connected.load() || !gateway::gate_enabled) return;
+  const uint32_t now=now_ms();
+  const bool alive=relay_node.alive(now,radio.healthy());
+  publish(relay_bridge::availability,alive?"online":"offline",true);
+  publish(relay_bridge::temperature_availability,
+          relay_node.temperatureFresh(now,radio.healthy())?"online":"offline",true);
+  publish(relay_bridge::command_result,relay_node.result);
+  if (alive) {
+    publish("property/relay/15/relay1/state",relay_node.states & 1 ? "ON":"OFF");
+    publish("property/relay/15/relay2/state",relay_node.states & 2 ? "ON":"OFF");
+  }
+  if (relay_node.temperatureFresh(now,radio.healthy())) {
+    char temperature[24]; snprintf(temperature,sizeof(temperature),"%.1f",relay_node.temperature_tenths/10.0);
+    publish(relay_bridge::temperature,temperature);
+  }
+  cJSON* j=cJSON_CreateObject(); if (!j) return;
+  cJSON_AddStringToObject(j,"state_basis","commanded_output");
+  if (relay_node.seen) cJSON_AddNumberToObject(j,"last_seen_age_s",uint32_t(now-relay_node.last_rx)/1000);
+  else cJSON_AddNullToObject(j,"last_seen_age_s");
+  cJSON_AddNumberToObject(j,"received_packets",relay_node.rx_count);
+  if (relay_node.rx_count) {
+    cJSON_AddNumberToObject(j,"rssi",relay_node.rssi); cJSON_AddNumberToObject(j,"snr",relay_node.snr);
+  } else { cJSON_AddNullToObject(j,"rssi"); cJSON_AddNullToObject(j,"snr"); }
+  char* text=cJSON_PrintUnformatted(j);
+  if (text) { publish(relay_bridge::telemetry,text); cJSON_free(text); }
+  cJSON_Delete(j);
+}
 void report() {
   if (!connected.load() || !gateway::gate_enabled) return;
   publish(gateway::last_command,last_command.value());
@@ -97,16 +129,35 @@ void mqtt_event(void*,esp_event_base_t,int32_t id,void* data) {
   auto e=static_cast<esp_mqtt_event_handle_t>(data);
   if (id==MQTT_EVENT_CONNECTED) {
     generation.fetch_add(1); connected=true;
-    if (gateway::gate_enabled) esp_mqtt_client_subscribe(mqtt,gateway::command,0);
+    if (gateway::gate_enabled) {
+      esp_mqtt_client_subscribe(mqtt,gateway::command,0);
+      esp_mqtt_client_subscribe(mqtt,relay_bridge::status_command,0);
+      esp_mqtt_client_subscribe(mqtt,relay_bridge::relay1_command,0);
+      esp_mqtt_client_subscribe(mqtt,relay_bridge::relay2_command,0);
+    }
     esp_mqtt_client_subscribe(mqtt,discovery::birth_topic,1);
     discovery_requested=true;
     refresh=true;
   } else if (id==MQTT_EVENT_DISCONNECTED) {
-    connected=false; generation.fetch_add(1); xQueueReset(commands);
+    connected=false; generation.fetch_add(1); xQueueReset(commands); xQueueReset(relay_commands);
   } else if (id==MQTT_EVENT_DATA && gateway::gate_enabled) {
     // HA birth causes metadata/state refresh only, never a LoRa command.
     if (discovery::online(e->topic,e->topic_len,e->data,e->data_len,e->total_data_len,e->current_data_offset)) {
       discovery_requested=true;
+      return;
+    }
+    if (relay_bridge::commandTopic(e->topic,e->topic_len)) {
+      if (e->retain) { publish(relay_bridge::command_result,"rejected_retained"); return; }
+      if (e->current_data_offset || e->data_len!=e->total_data_len) {
+        publish(relay_bridge::command_result,"rejected_fragmented"); return;
+      }
+      relay_bridge::Request request;
+      if (!relay_bridge::parse(e->topic,e->topic_len,e->data,e->data_len,request)) {
+        publish(relay_bridge::command_result,"rejected_command"); return;
+      }
+      request.at=now_ms(); request.generation=generation.load();
+      if (xQueueSend(relay_commands,&request,0)!=pdTRUE)
+        publish(relay_bridge::command_result,"rejected_busy");
       return;
     }
     // Exact, single-fragment messages only; never truncate into a valid command.
@@ -159,11 +210,22 @@ void start_network() {
   ESP_ERROR_CHECK(esp_mqtt_client_start(mqtt));
 }
 bool send(uint8_t op) {
+  if (!relay_node.canSend(now_ms())) return false;
   uint8_t bytes[protocol::max_frame];
   size_t n=protocol::encode(bytes,protocol::gate,protocol::bridge,sequence++,op);
   const bool started=radio.send(bytes,n);
-  if (started) ESP_LOG_BUFFER_HEX_LEVEL("lora_tx",bytes,n,ESP_LOG_INFO);
+  if (started) { last_tx_relay=false; ESP_LOG_BUFFER_HEX_LEVEL("lora_tx",bytes,n,ESP_LOG_INFO); }
   return started;
+}
+bool sendRelay(const relay_bridge::Request& request) {
+  uint8_t bytes[relay::MaxFrame];
+  const uint8_t seq=relay_node.next_sequence;
+  const size_t n=relay::encodeCommand(bytes,relay_bridge::address,seq,request.op,request.mask,request.values);
+  if (!n || !radio.send(bytes,n)) return false;
+  ++relay_node.next_sequence; last_tx_relay=true; relay_refresh=false;
+  relay_node.sent(request,seq,now_ms());
+  ESP_LOG_BUFFER_HEX_LEVEL("relay_tx",bytes,n,ESP_LOG_INFO);
+  return true;
 }
 }
 extern "C" void app_main() {
@@ -173,6 +235,7 @@ extern "C" void app_main() {
   }
   ESP_ERROR_CHECK(err);
   commands=xQueueCreate(1,sizeof(Request)); configASSERT(commands);
+  relay_commands=xQueueCreate(4,sizeof(relay_bridge::Request)); configASSERT(relay_commands);
   display.begin();
   if (gateway::gate_enabled) {
     if (!radio.begin()) ESP_LOGE(tag,"Heltec SX1262 initialization failed: gate commands disabled");
@@ -184,6 +247,13 @@ extern "C" void app_main() {
   start_network();
   uint32_t reported=now_ms();
   for (;;) {
+    if (relay_generation!=generation.load()) {
+      relay_generation=generation.load(); relay_node.pending=false;
+      relay_node.result="idle"; relay_refresh=false;
+    }
+    const bool was_pending=relay_node.pending;
+    relay_node.tick(now_ms());
+    if (was_pending && !relay_node.pending) reportRelay();
     if (connected.load() && discovery_requested.load() &&
         (!discovery_attempted || uint32_t(now_ms()-discovery_attempt_at)>=1000)) {
       // Exchange before building so a new birth during publication is not lost.
@@ -191,32 +261,52 @@ extern "C" void app_main() {
       discovery_attempted=true; discovery_attempt_at=now_ms();
       char topic[160];
       char* payload=discovery::build(client_id,bridge_availability);
-      const bool queued=payload && discovery::topic(topic,sizeof(topic),client_id) &&
+      bool queued=payload && discovery::topic(topic,sizeof(topic),client_id) &&
         esp_mqtt_client_enqueue(mqtt,topic,payload,0,1,true,true)>=0;
       if (payload) cJSON_free(payload);
+      char* relay_payload=discovery::build_relay(client_id,bridge_availability);
+      const bool relay_queued=relay_payload && discovery::topic(topic,sizeof(topic),"lora-relay-15") &&
+        esp_mqtt_client_enqueue(mqtt,topic,relay_payload,0,1,true,true)>=0;
+      if (relay_payload) cJSON_free(relay_payload);
+      queued=queued && relay_queued;
       if (!queued) {
         discovery_requested=true; // retry allocation/queue failures
         ESP_LOGW(tag,"MQTT discovery publication failed; retrying");
       } else {
         ESP_LOGI(tag,"Home Assistant discovery queued for %s",client_id);
-        report();
+        report(); reportRelay();
       }
     }
     if (refresh.exchange(false)) {
       publish(bridge_availability,"online",true);
-      report();
+      report(); reportRelay(); relay_refresh=true;
       // Read-only refresh once after MQTT reconnect; never replay a motion command.
       if (gateway::gate_enabled && (!recently_sent || now_ms()-sent_at>=quiet_after_command_ms))
         send(protocol::Status);
     }
     if (gateway::gate_enabled) {
       uint8_t bytes[protocol::max_frame];
-      size_t n=radio.receive(bytes,sizeof(bytes),rssi,snr);
+      int rx_rssi=0; float rx_snr=0;
+      size_t n=radio.receive(bytes,sizeof(bytes),rx_rssi,rx_snr);
       uint8_t sent_op; bool sent_ok;
-      if (radio.takeTxResult(sent_op,sent_ok)) packet_log.tx(sent_op,sent_ok,now_ms());
+      if (radio.takeTxResult(sent_op,sent_ok)) {
+        if (last_tx_relay) {
+          packet_log.add(sent_ok?"TX R15 OK":"TX R15 FAILED",now_ms());
+          relay_node.txFinished(now_ms());
+          if (!sent_ok) relay_node.txFailed();
+          reportRelay();
+        } else packet_log.tx(sent_op,sent_ok,now_ms());
+      }
       if (n) ESP_LOG_BUFFER_HEX_LEVEL("lora_rx",bytes,n,ESP_LOG_INFO);
+      if (n && relay_node.receive(bytes,n,now_ms(),rx_rssi,rx_snr)) {
+        packet_log.add(bytes[5]==relay::Temperature?"RX R15 TEMPERATURE":
+                       (relay_node.states==0?"RX R15 OFF/OFF":relay_node.states==1?"RX R15 ON/OFF":
+                        relay_node.states==2?"RX R15 OFF/ON":"RX R15 ON/ON"),now_ms());
+        reportRelay();
+      }
       protocol::Telemetry t;
       if (n && protocol::decode(bytes,n,t)) {
+        rssi=rx_rssi; snr=rx_snr;
         packet_log.rx(t,now_ms());
         seen=true; last_rx=now_ms(); ++rx_count;
         if (t.opcode==protocol::State || t.opcode==protocol::Fault) {
@@ -232,7 +322,7 @@ extern "C" void app_main() {
         report();
       }
       Request request;
-      if (xQueueReceive(commands,&request,0)==pdTRUE) {
+      if (!radio.busy() && relay_node.canSend(now_ms()) && xQueueReceive(commands,&request,0)==pdTRUE) {
         if (!connected.load() || request.generation!=generation.load() ||
             now_ms()-request.at>gateway::command_ttl_ms) result("rejected_expired");
         else if (!radio.healthy()) result("rejected_radio_offline");
@@ -249,8 +339,23 @@ extern "C" void app_main() {
           }
         } else result("rejected_radio_busy");
       }
+      // Relay commands use their own queue, sequence and result state. Gate
+      // motion cooldown never blocks relay OFF (or other relay requests).
+      if (!radio.busy() && relay_node.canSend(now_ms())) {
+        relay_bridge::Request request;
+        if (xQueueReceive(relay_commands,&request,0)==pdTRUE) {
+          if (!connected.load() || request.generation!=generation.load() ||
+              uint32_t(now_ms()-request.at)>gateway::command_ttl_ms) relay_node.result="rejected_expired";
+          else if (!radio.healthy()) relay_node.result="rejected_radio_offline";
+          else if (!sendRelay(request)) relay_node.result="rejected_radio_busy";
+          reportRelay();
+        } else if (relay_refresh && connected.load() && radio.healthy()) {
+          relay_bridge::Request refresh_request={relay::Status,0,0,now_ms(),generation.load()};
+          if (sendRelay(refresh_request)) { relay_refresh=false; reportRelay(); }
+        }
+      }
     }
-    if (now_ms()-reported>=10000) { reported=now_ms(); report(); }
+    if (now_ms()-reported>=10000) { reported=now_ms(); report(); reportRelay(); }
     display.service(packet_log,now_ms());
     vTaskDelay(pdMS_TO_TICKS(10));
   }

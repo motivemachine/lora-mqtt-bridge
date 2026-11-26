@@ -14,6 +14,35 @@ link freshness back to Home Assistant. MQTT topics and the gate packet format
 remain compatible with the XIAO implementation on `XIAO-Bridge`. The Heltec implementation replaces
 the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 
+## AC relay support on this branch
+
+`feature/lora-relay-ac` adds the first **v1.1 AC relay board at fixed address 0x15**
+alongside the existing gate. Stable deployed Heltec software remains on `main`;
+this branch has not been flashed. See [the full entity and command walkthrough,
+recorded quiz choices, and bench checklist](docs/relay-ac.md).
+
+Home Assistant discovers a separate **LoRa AC Relay 15** device with ten entities:
+Relay 1, Relay 2, Refresh status, Link, Last seen age, RSSI, SNR, Received packets,
+Command result, and **Temperature (disabled by default; TMP36 not populated)**.
+States follow controller reports, including momentary switches A4→relay 1 and
+A5→relay 2 or enrolled remotes. Check-ins are every 15 minutes, expiring after
+45 minutes. No relay command uses the gate's motion cooldown.
+
+The relay's node address is hardcoded in its `relay_config.h`. **Manually change
+it for each new board and extend bridge registration before commissioning it.**
+DIP switches are unused. D4 requests status; bridge loss holds existing outputs.
+Radio settings keep 430 MHz and hardware payload CRC OFF, matching the gate.
+
+- [x] Add first-node binary protocol, MQTT command routing, confirmed output state,
+      independent freshness, and HA device discovery.
+- [x] Build Nano and full network-enabled Heltec targets and run native tests.
+- [ ] Verify physical relay/RF/MQTT/HA behavior and gate coexistence before merging.
+- [ ] Evaluate bounded retries and/or a dedicated ACK/NACK protocol. **No automatic
+      retries are enabled now**; existing state replies provide confirmation only.
+- [ ] Populate and implement/calibrate the relay TMP36/A1 firmware later, then
+      enable the disabled temperature entity.
+- [ ] Add additional relay-node registrations as boards are deployed.
+
 ## Setup and USB build/upload
 
 1. Use the actual **433 MHz version** with a suitable LoRa antenna attached.
@@ -140,3 +169,23 @@ The display updates one page per loop pass to limit delays to radio polling.
 - [x] Document a [large dashboard toggle showing gate state](docs/home-assistant/dashboard-toggle.md).
 
 - [x] Discover dedicated **Gate open** and **Gate close** buttons, independent of inferred-position availability.
+
+## Reserved LoRa node addresses
+
+| Device | Address |
+| --- | --- |
+| Driveway gate | `0x13` |
+| First AC relay board | `0x15` |
+| Heltec MQTT bridge | `0x25` |
+| Existing motion sensor | `0x28` |
+| Future handheld remote 1 | `0x30` |
+| Future handheld remote 2 | `0x31` |
+| Future handheld remote 3 | `0x32` |
+| Future handheld remote 4 | `0x33` |
+
+The four handheld addresses are reserved for future hardware. Each remote must
+use its own source address and the destination device's binary protocol. The AC
+relay firmware accepts these sources with independent sequence/duplicate tracking
+and reports output changes to the bridge. This address reservation does not
+change the gate controller's current sender validation or implement handheld
+firmware. CRC and source-address filtering are not authentication.
