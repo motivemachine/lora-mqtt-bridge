@@ -14,6 +14,22 @@ int main() {
  const char* id="lora-bridge-433-001122aabbcc";
  char topic[160]; assert(discovery::topic(topic,sizeof(topic),id));
  assert(!strcmp(topic,"homeassistant/device/lora-bridge-433-001122aabbcc/config"));
+ assert(discovery::bridge_topic(topic,sizeof(topic),id));
+ assert(!strcmp(topic,"homeassistant/device/lora-bridge-433-001122aabbcc-monitor/config"));
+ assert(discovery::bridge_activity_topic(topic,sizeof(topic),id));
+ assert(!strcmp(topic,"property/bridge/lora-bridge-433-001122aabbcc/activity"));
+ char* bridge_payload=discovery::build_bridge(id,"property/bridge/433/availability");
+ assert(bridge_payload);
+ cJSON* bridge_root=cJSON_Parse(bridge_payload); assert(bridge_root);
+ auto bridge_components=cJSON_GetObjectItemCaseSensitive(bridge_root,"components");
+ assert(cJSON_GetArraySize(bridge_components)==1);
+ auto monitor=cJSON_GetObjectItemCaseSensitive(bridge_components,"bridge_activity"); assert(monitor);
+ assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(monitor,"unique_id")),
+                "lora-bridge-433-001122aabbcc_bridge_activity"));
+ assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(monitor,"state_topic")),topic));
+ assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(monitor,"json_attributes_topic")),topic));
+ cJSON_Delete(bridge_root);
+ cJSON_free(bridge_payload);
  char small[8]; assert(!discovery::topic(small,sizeof(small),id));
  assert(discovery::online("homeassistant/status",20,"online",6,6,0));
  assert(!discovery::online("homeassistant/status",20,"offline",7,7,0));
@@ -24,7 +40,7 @@ int main() {
  assert(!discovery::build("","availability"));
  char* payload=discovery::build(id,"property/bridge/433/availability"); assert(payload);
  cJSON* root=cJSON_Parse(payload); assert(root);
- auto components=cJSON_GetObjectItemCaseSensitive(root,"components"); assert(cJSON_GetArraySize(components)==15);
+ auto components=cJSON_GetObjectItemCaseSensitive(root,"components"); assert(cJSON_GetArraySize(components)==16);
  auto gate=cJSON_GetObjectItemCaseSensitive(components,"gate");
  assert(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(gate,"payload_stop")));
  assert(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(gate,"retain")));

@@ -5,9 +5,14 @@ from pathlib import Path
 
 payload = json.loads(Path(sys.argv[1]).read_text())
 components = payload['components']
-assert len(components) == 15
-assert payload['device']['name'] == 'Driveway Gate Bridge'
-assert payload['device']['identifiers'] == ['lora-bridge-433-001122aabbcc']
+assert len(components) == 16
+assert payload['device']['name'] == 'Driveway Gate'
+assert payload['device']['identifiers'] == ['lora-gate-13']
+assert payload['device']['via_device'] == 'lora-bridge-433-001122aabbcc'
+activity = components['gate_activity']
+assert activity['entity_category'] == 'diagnostic'
+assert activity['state_topic'] == activity['json_attributes_topic'] == 'property/gate/activity'
+assert len(activity['availability']) == 1
 assert len({c['unique_id'] for c in components.values()}) == len(components)
 for key, entity in components.items():
     assert entity['unique_id'] == f'lora-bridge-433-001122aabbcc_{key}'
@@ -46,4 +51,4 @@ for key, command in [('open', 'OPEN'), ('close', 'CLOSE')]:
     assert [a['topic'] for a in button['availability']] == [
         'property/bridge/433/availability', 'property/gate/availability']
 
-print('15 discovery entities, stable IDs, commands and availability checks passed.')
+print('16 gate discovery entities, routed device, stable IDs, commands and availability checks passed.')

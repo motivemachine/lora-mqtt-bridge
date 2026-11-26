@@ -1,4 +1,5 @@
 #include "discovery.h"
+#include "activity.h"
 #include "gateway_config.h"
 #include "cJSON.h"
 #include <stdio.h>
@@ -68,17 +69,57 @@ bool discovery::topic(char* out,size_t cap,const char* id) {
   int n=snprintf(out,cap,"%s/device/%s/config",prefix,id);
   return n>=0 && size_t(n)<cap;
 }
-char* discovery::build(const char* id,const char* bridge) {
+bool discovery::bridge_topic(char* out,size_t cap,const char* id) {
+  // The original topic stays with the gate components to preserve discovery identity.
+  const int n=snprintf(out,cap,"%s/device/%s-monitor/config",prefix,id);
+  return n>=0 && size_t(n)<cap;
+}
+bool discovery::bridge_activity_topic(char* out,size_t cap,const char* id) {
+  const int n=snprintf(out,cap,"property/bridge/%s/activity",id);
+  return n>=0 && size_t(n)<cap;
+}
+namespace {
+void addActivity(Builder& b,cJSON* components,const char* id,const char* key,
+                 const char* availability,const char* topic) {
+  cJSON* j=b.entity(components,id,key,"sensor","Activity",availability,nullptr);
+  b.str(j,"state_topic",topic);
+  b.str(j,"value_template","{{ value_json.latest }}");
+  b.str(j,"json_attributes_topic",topic);
+  b.str(j,"json_attributes_template","{{ {'events': value_json.events} | to_json }}");
+  b.str(j,"entity_category","diagnostic");
+  b.str(j,"icon","mdi:format-list-bulleted");
+}
+void addOrigin(Builder& b,cJSON* root) {
+  cJSON* origin=b.object(root,"origin");
+  b.str(origin,"name","LoRa MQTT Bridge");
+  b.str(origin,"sw_version","heltec-discovery-v2");
+}
+}
+char* discovery::build_bridge(const char* id,const char* bridge) {
   if (!id || !*id || !bridge || !*bridge) return nullptr;
+  char activity_topic[128];
+  if (!bridge_activity_topic(activity_topic,sizeof(activity_topic),id)) return nullptr;
   cJSON* root=cJSON_CreateObject(); if (!root) return nullptr;
   Builder b;
   cJSON* device=b.object(root,"device");
   b.arrayString(device,"identifiers",id);
   b.str(device,"name","Driveway Gate Bridge");
   b.str(device,"manufacturer","Heltec"); b.str(device,"model","WiFi LoRa 32 V3 / 433 MHz");
-  b.str(device,"sw_version","heltec-discovery-v1");
-  cJSON* origin=b.object(root,"origin");
-  b.str(origin,"name","LoRa MQTT Bridge"); b.str(origin,"sw_version","heltec-discovery-v1");
+  b.str(device,"sw_version","heltec-discovery-v2");
+  addOrigin(b,root);
+  addActivity(b,b.object(root,"components"),id,"bridge_activity",bridge,activity_topic);
+  char* payload=b.good?cJSON_PrintUnformatted(root):nullptr;
+  cJSON_Delete(root); return payload;
+}
+char* discovery::build(const char* id,const char* bridge) {
+  if (!id || !*id || !bridge || !*bridge) return nullptr;
+  cJSON* root=cJSON_CreateObject(); if (!root) return nullptr;
+  Builder b;
+  cJSON* device=b.object(root,"device");
+  b.arrayString(device,"identifiers","lora-gate-13");
+  b.str(device,"name","Driveway Gate");
+  b.str(device,"via_device",id);
+  addOrigin(b,root);
   cJSON* components=b.object(root,"components");
 
   cJSON* j=b.entity(components,id,"gate","cover","Gate inferred",bridge,"property/gate/state/availability");
@@ -138,6 +179,8 @@ char* discovery::build(const char* id,const char* bridge) {
   b.str(j,"icon","mdi:counter");
   j=b.entity(components,id,"command_result","sensor","Last issued command",bridge,nullptr);
   b.str(j,"state_topic",gateway::last_command); b.str(j,"entity_category","diagnostic");
+
+  addActivity(b,components,id,"gate_activity",bridge,activity::gate_topic);
 
   char* payload=b.good?cJSON_PrintUnformatted(root):nullptr;
   cJSON_Delete(root); return payload;

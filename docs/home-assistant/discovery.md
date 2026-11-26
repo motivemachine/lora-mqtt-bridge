@@ -2,7 +2,8 @@
 
 This Heltec firmware publishes MQTT device discovery. You do not need to copy
 entity YAML into Home Assistant. Discovery does not require changes to the gate.
-The firmware must still be configured, flashed and tested on the real hardware.
+See the [bridge OTA guide](../bridge-ota.md) for USB bootstrap and updating an
+existing OTA installation.
 
 ## First setup
 
@@ -11,11 +12,15 @@ The firmware must still be configured, flashed and tested on the real hardware.
    prefix and birth topic `homeassistant/status` / payload `online`.
 2. Put the broker's LAN address, device login and Wi-Fi credentials in ignored
    `include/secrets.h`. If broker ACLs are enabled, allow the bridge to publish
-   its `homeassistant/device/<bridge-id>/config`, publish its existing state and
-   availability topics, and subscribe to `property/gate/set` and `homeassistant/status`.
+   `homeassistant/device/<bridge-id>/config`, `homeassistant/device/<bridge-id>-monitor/config`,
+   and the [relay discovery topic](../relay-ac.md). Allow the existing state and
+   availability topics, plus `property/gate/activity` and
+   `property/bridge/<bridge-id>/activity`. Keep the existing MQTT subscriptions.
 3. Build and flash `heltec_v3_433`, attach the correct antenna, and power the board.
 4. In Home Assistant, open Settings → Devices & services → MQTT → Devices.
-   Look for **Driveway Gate Bridge**. Network/gate-dependent entities can remain
+   Look for **Driveway Gate**, **Driveway Gate Bridge** (or the bridge's existing
+   custom name), and **LoRa AC Relay 15**. Assign the gate and relay their own
+   areas as needed. Network/gate-dependent entities can remain
    unavailable until the bridge receives valid gate telemetry. The refresh button
    can request STATUS once the bridge is connected and radio is ready.
 5. Wait up to ten seconds for periodic telemetry after entity creation. Add the
@@ -28,7 +33,7 @@ be adapted using the actual entity IDs assigned by your HA installation.
 
 ## Created entities
 
-All 15 entities are grouped under one device:
+The **Driveway Gate** device has these entities:
 
 | Entity | Role |
 |---|---|
@@ -47,19 +52,53 @@ All 15 entities are grouped under one device:
 | Gate uptime | Whole hours reported by a valid fresh health frame |
 | Gate received packets | Valid packets received since this bridge boot |
 | Last issued command | Last MQTT command accepted for transmission; not an actuation acknowledgement |
+| Activity | Gate-only MQTT commands and rejections, LoRa sends and received gate telemetry |
 
 Diagnostic entities may appear in the device's diagnostics area. Uptime currently
 shares battery-health validity, matching the existing telemetry implementation.
 Entity IDs are chosen by HA; use those shown in the UI for automations.
-The device does not expose firmware-update/OTA controls, because OTA is deferred.
+The bridge receives firmware updates through its dedicated OTA tool.
+
+## Activity monitors
+
+Open **Activity** under either device's diagnostics. The sensor state is the
+latest event. The `events` attribute contains the last 20 entries for that
+monitor, newest first, with milliseconds since the bridge boot and event text.
+The bridge monitor includes gate and relay activity. The gate monitor only
+includes the gate, with its own 20-entry history. Transmit events describe the
+local radio result. Received packets and the relay's reply timeout have their
+own entries. History is in memory and starts fresh each bridge boot.
+
+To show the gate history in a Home Assistant dashboard, add a Markdown card and
+replace the example entity ID with the one shown under the gate's Diagnostics.
+Use the bridge's Activity entity ID for the combined view.
+
+```yaml
+type: markdown
+title: Gate activity
+content: |
+  {% for event in state_attr('sensor.driveway_gate_activity', 'events') or [] %}
+  - {{ (event.uptime_ms / 1000) | round(1) }} s after boot · {{ event.message }}
+  {% else %}
+  No events reported.
+  {% endfor %}
+```
 
 ## Identity, refresh and availability
 
-The discovery topic is `homeassistant/device/<bridge-id>/config`, where the
-bridge ID includes its Wi-Fi MAC address. Each component gets that stable ID
-plus a fixed component key. Reboots and firmware updates keep identities;
-replacing the physical bridge changes them. MQTT command/state topics remain
-unchanged. This installation currently assumes one active bridge for this gate.
+The gate keeps the original discovery topic `homeassistant/device/<bridge-id>/config`.
+The 15 existing component keys and bridge-derived entity unique IDs stay the same.
+The payload now assigns those entities to device identifier `lora-gate-13`,
+linked through `via_device` to the existing bridge identifier. The bridge
+announces its Activity entity on `homeassistant/device/<bridge-id>-monitor/config`
+with the original bridge identifier, preserving its device name override and
+area. The relay keeps its existing discovery topic and device identifier.
+Replacing the physical bridge still changes the bridge-derived unique IDs.
+
+On upgrade, let MQTT discovery update in place. Assign **Driveway Gate** its
+area in Home Assistant and confirm the existing entity IDs still work. Review
+automations and dashboard cards that target a device ID or the Office area.
+Existing entity-specific area overrides may need adjustment.
 
 The full configuration is retained and published at QoS 1. MQTT reconnection or
 HA's `online` birth message requests a refresh; repeated requests coalesce and
@@ -81,11 +120,19 @@ and stable component IDs. For component removal, follow HA's device-discovery
 removal sequence (publish the retired component with only its platform, then
 omit it in the next complete configuration); do not silently change its unique ID.
 
-To remove this whole discovered device, first stop the bridge (otherwise it
-will announce again on reconnect/HA startup), then use the MQTT integration's
-publish tool to send an **empty payload with retain enabled** to its exact
-`homeassistant/device/<bridge-id>/config` topic. This is metadata cleanup; it
-must not be sent to `property/gate/set`. No removal was performed during development.
+Keep the original retained gate discovery topic during migration. Clearing it
+removes the gate entities and can lose registry settings. The bridge publishes
+the new discovery after OTA trial confirmation, so an automatic trial rollback
+does not leave these new configs behind.
+
+For a deliberate return to older firmware after a confirmed upgrade, let the
+older bridge republish its complete payload on the original topic. Verify the
+existing entities have moved back under the bridge. If the gate Activity still
+appears, remove only that entity from its device in Home Assistant after the
+older complete payload is retained. Then clear the separate retained
+`homeassistant/device/<bridge-id>-monitor/config` with an empty retained
+payload, once the new firmware is no longer publishing. Keep the original gate
+topic and relay discovery intact.
 
 ## Verification still needed on your system
 
