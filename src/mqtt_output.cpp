@@ -14,11 +14,15 @@ TaskHandle_t worker=nullptr;
 esp_mqtt_client_handle_t client=nullptr;
 bool online=false;
 constexpr unsigned PublisherStackBytes=24576;
+constexpr unsigned OutboxCheckMs=25;
 static_assert(PublisherStackBytes>=sizeof(LatestMqttActivity::Message)+6144,
               "Publisher requires activity snapshot plus transport stack headroom");
 void lock() { const BaseType_t taken=xSemaphoreTake(mutex,portMAX_DELAY); if (taken!=pdTRUE) abort(); }
 void unlock() { xSemaphoreGive(mutex); }
 bool publishOne() {
+  // Defer while ESP-MQTT owns a packet (including discovery). Only this
+  // worker admits state packets, so at most one state snapshot is queued.
+  if (esp_mqtt_client_get_outbox_size(client)!=0) return false;
   LatestMqttActivity::Message message;
   bool activity_message=false;
   lock();
@@ -33,10 +37,10 @@ bool publishOne() {
   if (!ready) return false;
   lock(); const bool current=online && (activity_message?activities.current(message):latest.current(message)); unlock();
   if (!current) return true;
-  // QoS 0 publish writes now; it does not store a historical outbox item.
-  // A network stall affects only THIS task. Never hold our mutex during
-  // MQTT calls: callbacks also update these latest-value mailboxes.
-  if (esp_mqtt_client_publish(client,message.topic,message.data,0,0,message.retain)<0) {
+  // Use the same queued encoder as discovery. ESP-MQTT assembles complete
+  // MQTT packets in its outbox, including payloads larger than its buffer.
+  // No mailbox lock is held across the call into the MQTT client.
+  if (esp_mqtt_client_enqueue(client,message.topic,message.data,0,0,message.retain,true)<0) {
     lock(); if (activity_message) activities.retry(message); else latest.retry(message); unlock();
     ESP_LOGW("mqtt_state","Publish failed; latest state remains pending");
     return false; // back off until next notification/tick, never spin
@@ -45,7 +49,7 @@ bool publishOne() {
 }
 void publishTask(void*) {
   for (;;) {
-    ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(100));
+    ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(OutboxCheckMs));
     while (publishOne()) {}
   }
 }

@@ -10,8 +10,8 @@ does not include the gate-device migration.
 
 This branch corrects delayed/outdated HA relay indications
 while the OLED and physical outputs already show the latest state. State reports
-now use bounded latest-value mailboxes and a dedicated publisher task instead of
-queuing every historical QoS-0 snapshot. See [cause, tests and rollout checks](docs/mqtt-state-backlog.md).
+now use a bounded latest-value cache and a dedicated task that admits one state
+packet at a time into the MQTT outbox. The outbox polls every 25 ms. See [cause, tests and rollout checks](docs/mqtt-state-backlog.md).
 
 - [x] Preserve and use exact deployed source c56eb40; keep gate/bridge activity and device separation.
 - [x] Review relay HA activity and trace the MQTT outbox bottleneck.

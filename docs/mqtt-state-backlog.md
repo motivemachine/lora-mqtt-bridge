@@ -39,36 +39,29 @@ This source defect strongly explains the observed delay and outdated HA state;
 it was not diagnosed as a malfunctioning relay or an RF failure. The correction
 still needs validation on the running installation.
 
-## Correction
+## Disconnect regression and correction
 
-- State reporting uses a fixed-capacity **32-topic latest-value mailbox plus two large activity mailboxes**, not a
-  FIFO of every historical snapshot. Repeated unchanged values do not accumulate.
-- A dedicated FreeRTOS task writes QoS-0 state publications directly with
-  `esp_mqtt_client_publish`; it can drain several updated topics without waiting
-  for the MQTT task's inbound poll between every state message.
-- Radio/application code only updates the mailbox. A slow network write blocks
-  the publishing task, never holds the mailbox mutex, and does not execute in
-  the radio polling loop.
-- If a network write fails, only the CURRENT value remains pending; an old failed
-  ON snapshot cannot overwrite a newer OFF. An already in-flight socket write
-  cannot be cancelled, but subsequent pending updates use latest state only.
-- Pending state is discarded across connection generations. Main-loop reconnect
-  reporting rebuilds current values. HA birth deliberately republishes the
-  latest cached values even when unchanged, supporting HA restarts.
-- Round-robin selection prevents a busy diagnostics topic starving output state.
-  Topics up to 95 bytes and ordinary state payloads up to 511 bytes are accepted.
-  The two activity topics have dedicated 16 KiB slots (up to 16,383 payload bytes),
-  preserving the deployed 20-event JSON snapshots without consuming ordinary
-  output slots. A 24 KiB publisher stack reserves room for these snapshots and
-  transport calls. Oversize
-  or excess-topic updates fail visibly rather than silently truncating.
+Home Assistant MCP showed all 26 enabled MQTT entities unavailable after the
+`613e7b1` deployment. Mosquitto repeatedly accepted the bridge login and then
+closed its connection with `oversize packet`. All 26 entities use the same
+bridge availability topic. The broker did not identify the offending publish.
+The OTA trial checks radio health and MQTT connection before discovery is sent,
+so successful confirmation alone cannot validate post-trial MQTT traffic.
 
-Discovery metadata retains its existing low-volume QoS-1 enqueue behavior. This
-change does not alter entity IDs, topics, discovery, LoRa frames, command queues,
-relay hardware/firmware, gate protections, OTA layout, or automatic command retry
-policy. Latest-state publication may coalesce a short-lived
-`transmitted_unconfirmed` into `confirmed`; command-result is a current diagnostic
-state, not a guaranteed event/audit stream.
+- State reports use a bounded latest-value cache. Repeated or superseded reports
+  do not accumulate while MQTT is busy.
+- Discovery and state use the ESP-MQTT outbox encoder. Only the publisher worker
+  admits state packets and it waits for an empty outbox before admitting one.
+  ESP-MQTT's read poll interval is 25 ms so the outbox can drain promptly.
+- The state cache is reset on disconnect and rebuilt on reconnect. Home Assistant
+  birth requests a fresh snapshot. An already queued packet is owned by ESP-MQTT
+  until it is sent or expires.
+- The two activity topics have dedicated 16 KiB slots, preserving the 20-event
+  JSON snapshots. The publishing task has room for a snapshot and SDK calls.
+
+The gate and relay discovery, topics, entity IDs, control protocols, and signed
+OTA layout are preserved. Command result is a diagnostic state. A quick
+`confirmed` can supersede a pending `transmitted_unconfirmed` for the same topic.
 
 ## Verification and rollout
 
@@ -78,16 +71,9 @@ state, not a guaranteed event/audit stream.
   discard, and HA birth refresh.
 - Existing relay/gate protocol, relay discovery, and Heltec radio tests pass.
 - Full Heltec firmware build passes, preserving signed OTA and rollback support.
-- The combined correction is on `fix/deployed-gate-relay-mqtt`, based on the exact
-  deployed commit `c56eb40` / `feature/gate-device-activity`, now preserved on
-  Gitea. Gate/bridge activity and discovery source files match that base exactly.
-  It has NOT been deployed to the installed bridge.
-- The earlier wrong-baseline candidate `2d20b82` was uploaded and did not complete
-  its health trial; the bridge returned to c56eb40. Its trial failure cause is
-  not established without runtime logs. This branch adds explicit startup-failure
-  handling, removes assertion side effects, reserves transport/large-message stack,
-  and tests large activity snapshots, but those checks do not replace a fresh
-  on-device trial.
+- The correction builds on deployed gate-device source `c56eb40`, with the MQTT
+  changes from `613e7b1` and the queued transport correction above. A live update
+  still needs to confirm both successful OTA and sustained MQTT availability.
 
 After updating the bridge, verify that (1) a manual STATUS request updates HA
 promptly when RF is good, (2) rapid independent relay commands settle to the same

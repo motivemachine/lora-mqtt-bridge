@@ -8,9 +8,13 @@ int locked=0;
 void (*task_function)(void*)=nullptr;
 struct Sent { std::string topic,data; bool retain; };
 std::vector<Sent> sent;
+int outbox_bytes=0;
+bool hold_outbox=false;
 bool fail=false,update_during_publish=false,disconnect_during_publish=false;
-int esp_mqtt_client_publish(void* handle,const char* topic,const char* data,int length,int qos,int retain) {
-  assert(handle && topic && data && length==0 && qos==0);
+int esp_mqtt_client_get_outbox_size(void*) { return outbox_bytes; }
+int esp_mqtt_client_enqueue(void* handle,const char* topic,const char* data,int length,int qos,int retain,bool store) {
+  assert(handle && topic && data && length==0 && qos==0 && store);
+  if (hold_outbox && !fail) outbox_bytes=int(strlen(data))+1;
   assert(!locked); // never hold mailbox mutex across a blocking MQTT call
   if (update_during_publish) {
     update_during_publish=false;
@@ -67,5 +71,18 @@ int main() {
     if (value.topic=="r2" && value.data=="ON") r2=true;
   }
   assert(activity_seen && r1 && r2);
+  // Simulate a stalled broker with one packet already in the SDK outbox.
+  hold_outbox=true;
+  assert(mqtt_output::state(handle,"r1","OFF")==0 && publishOne());
+  const auto waiting=sent.size();
+  for (int i=0;i<1000;++i) {
+    assert(mqtt_output::state(handle,"r2",i%2 ? "OFF" : "ON")==0);
+    assert(!publishOne());
+  }
+  assert(sent.size()==waiting);
+  outbox_bytes=0;
+  assert(publishOne() && sent.back().topic=="r2" && sent.back().data=="OFF");
+  outbox_bytes=0;
+  assert(!publishOne());
   puts("PASS: worker isolation, latest ON/OFF only, duplicate suppression, HA refresh, network failure, disconnect generation");
 }
