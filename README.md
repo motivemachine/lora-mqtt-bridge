@@ -1,5 +1,7 @@
 # Heltec LoRa–MQTT gate bridge
 
+`main` is the maintained Heltec bridge implementation. The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain separate on `feature/aht30-environment`.
+
 This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
 433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
 No external peripherals or battery are required. The onboard OLED shows a
@@ -9,7 +11,7 @@ V1/V2 boards and V4 boards are not covered by this pinout/build.
 The bridge maps MQTT OPEN/CLOSE/TOGGLE/STATUS commands to the gate's binary
 LoRa protocol, and publishes inferred state, faults, voltage, low battery and
 link freshness back to Home Assistant. MQTT topics and the gate packet format
-remain compatible with the XIAO implementation on `main`. This branch replaces
+remain compatible with the XIAO implementation on `XIAO-Bridge`. The Heltec implementation replaces
 the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 
 ## Setup and USB build/upload

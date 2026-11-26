@@ -1,6 +1,6 @@
 # Available MQTT and LoRa commands
 
-This is the current interface for the `heltec-lora-32` branch. It describes
+This is the current interface for the Heltec implementation on `main`. It describes
 implemented firmware, not hardware-tested guarantees. Update this document
 when adding or changing commands, devices, topics or telemetry fields.
 
