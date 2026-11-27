@@ -71,9 +71,8 @@ OTA layout are preserved. Command result is a diagnostic state. A quick
   discard, and HA birth refresh.
 - Existing relay/gate protocol, relay discovery, and Heltec radio tests pass.
 - Full Heltec firmware build passes, preserving signed OTA and rollback support.
-- The correction builds on deployed gate-device source `c56eb40`, with the MQTT
-  changes from `613e7b1` and the queued transport correction above. A live update
-  still needs to confirm both successful OTA and sustained MQTT availability.
+- The [deployed release](http://localhost:3000/cale/LoRa-MQTT-Bridge/releases/tag/heltec-ota-2026-11-26) pins source `ca57379`. On 2026-11-26 the verified ELF digest was `6a12ae1aaeb1211ee3d38371b89d48da9add1f824bf4c7ff361c2ce071c54605`. The signed image booted in `ota_1` and passed the health trial.
+- Home Assistant MCP confirmed both relay status replies and a rapid ON/OFF pair with recorded changes about 200 ms apart. Gate position and health telemetry resumed. The owner confirmed relay operation and gate open/close. At the release check, all 26 enabled MQTT entities were available and Mosquitto had logged no disconnect since the updated bridge connected.
 
 After updating the bridge, verify that (1) a manual STATUS request updates HA
 promptly when RF is good, (2) rapid independent relay commands settle to the same

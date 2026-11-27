@@ -1,9 +1,6 @@
-# AC relay integration — feature/lora-relay-ac
+# AC relay integration
 
-This branch starts from the stable Heltec implementation on `main`. It adds
-ONE v1.1 Nano/SX1278 AC relay board at **0x15**, alongside the existing gate.
-It does not merge the separate AHT30 gate feature, change gate packet semantics,
-or deploy to the physical bridge. The XIAO implementation stays on `XIAO-Bridge`.
+The [field-verified Heltec release](http://localhost:3000/cale/LoRa-MQTT-Bridge/releases/tag/heltec-ota-2026-11-26) serves the first v1.1 Nano/SX1278 AC relay board at **0x15** alongside the driveway gate. Home Assistant groups them as separate devices. The AHT30 feature and original XIAO implementation remain on their own branches.
 
 ## Entities under LoRa AC Relay 15
 
@@ -21,7 +18,7 @@ or deploy to the physical bridge. The XIAO implementation stays on `XIAO-Bridge`
 | Temperature | Sensor, DISABLED by default | Future TMP36/A1 readings, °C; unavailable until a real temperature packet arrives |
 
 The relay device has address-derived stable unique IDs and a `via_device` link
-to the existing bridge. It does not regroup or rename existing gate entities.
+to the existing bridge. Its discovery uses a device identity separate from the driveway gate.
 Changing bridge hardware does not intentionally create another copy of the relay.
 Only one node at 0x15 may be commissioned on this network. Home Assistant names
 can be customized after discovery without changing firmware addresses.
@@ -40,8 +37,7 @@ The bridge can remain in the Office area. After discovery, edit the separate
 assign the board's actual area. For outputs serving different areas, edit each
 switch entity, disable **Use device area**, and assign its own area. A bridge
 routing relationship does not require grouping remote entities into its device.
-Existing gate entities/area assignments are unchanged; a gate device-discovery
-migration is explicitly deferred.
+The Driveway Gate is a separate device assigned to Outside. The bridge is assigned to Office.
 
 ## MQTT commands and topics
 
@@ -156,10 +152,10 @@ Both Nano and full network-enabled Heltec firmware build successfully. Native
 sanitizer tests cover protocol corruption/lengths, sender enrollment, duplicate
 handling, physical button mapping, reply/event separation, command correlation,
 timeouts, independent availability and discovery allocation failures. Existing
-gate protocol/discovery and Heltec radio tests pass. No hardware was flashed and
-no commands/discovery were sent to a live broker during development.
+gate protocol/discovery and Heltec radio tests pass. On 2026-11-26, the installed system passed live relay status and rapid ON/OFF checks, and the owner confirmed normal driveway gate operation.
 
-- [ ] Test physical RF/MQTT/HA operation on the v1.1 board and deployed bridge.
+- [x] Verify status and rapid ON/OFF on the first v1.1 board through the deployed bridge and Home Assistant.
+- [ ] Verify timed link expiry and local button behavior in a controlled outage test.
 - [ ] Implement/calibrate TMP36 analog sampling when populated; no floating-input data.
 - [ ] Evaluate bounded retries and/or a dedicated ACK/NACK protocol, preserving
       explicit SET semantics and preventing stale commands from reapplying outputs.

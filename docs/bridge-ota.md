@@ -4,10 +4,9 @@ Use the Heltec WiFi LoRa 32 V3 with 8 MB flash and the 433 MHz hardware. The
 OTA branches support bridge application updates. The gate and relay controllers
 keep their own firmware and update procedures.
 
-The OTA-only branch is `feature/bridge-ota`. Use `feature/lora-relay-ac-ota`
-to commission the bridge with gate and AC relay support. Build future AHT30
-trials on the exact OTA branch you intend to test so the image carries its
-partition, health check, and update support.
+Build maintained Heltec firmware from `main`. For the field-verified application image, use the [heltec-ota-2026-11-26 release](http://localhost:3000/cale/LoRa-MQTT-Bridge/releases/tag/heltec-ota-2026-11-26). It corresponds to source `ca57379` and contains the application for a bridge already provisioned for signed OTA. Use a build from the matching source tag when the full USB bootstrap binaries are needed.
+
+The separate gate-device and activity build at `c56eb40` was the last firmware before the MQTT publisher changes. Its source is preserved on `feature/gate-device-activity` for recovery. After any update, verify HA entity availability and broker logs after the health trial, since discovery traffic begins after confirmation.
 
 | Region | Offset | Size | Purpose |
 | --- | --- | --- | --- |

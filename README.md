@@ -1,30 +1,14 @@
 # Heltec LoRa–MQTT gate bridge
 
-## MQTT correction based on the currently deployed gate-device build
+## Deployed Heltec release
 
-`fix/deployed-gate-relay-mqtt` starts from deployed commit **c56eb40**
-(`feature/gate-device-activity`), preserving the separate Driveway Gate device,
-gate and bridge Activity feeds, relay support and OTA/rollback. The source of
-that deployment is now also preserved on Gitea. `main` at 3185b3e is older and
-does not include the gate-device migration.
+The field-verified bridge is [heltec-ota-2026-11-26](http://localhost:3000/cale/LoRa-MQTT-Bridge/releases/tag/heltec-ota-2026-11-26), built from `ca57379`. The release contains the exact application image installed over signed OTA. The bridge passed its health trial on 2026-11-26. Home Assistant reported all 26 enabled MQTT entities available after the gate's health telemetry arrived. Rapid relay ON/OFF and gate open/close worked on the installed system.
 
-This branch corrects delayed/outdated HA relay indications
-while the OLED and physical outputs already show the latest state. State reports
-now use a bounded latest-value cache and a dedicated task that admits one state
-packet at a time into the MQTT outbox. The outbox polls every 25 ms. See [cause, tests and rollout checks](docs/mqtt-state-backlog.md).
+Use `main` for maintained Heltec firmware. The release tag identifies the running code, while `main` also carries deployment documentation. The separate Driveway Gate device, the gate and bridge activity feeds, and Relay 15 are part of the deployed release. See [MQTT diagnosis and field verification](docs/mqtt-state-backlog.md) and the [OTA and recovery guide](docs/bridge-ota.md).
 
-- [x] Preserve and use exact deployed source c56eb40; keep gate/bridge activity and device separation.
-- [x] Review relay HA activity and trace the MQTT outbox bottleneck.
-- [x] Preserve large 20-event activity JSON in separate bounded mailboxes and reserve publisher stack for fragmented transport.
-- [x] Coalesce pending values per topic, suppress unchanged reports, isolate
-      network writes from radio polling, and refresh current state after reconnect/HA birth.
-- [x] Test rapid state changes, failed sends, reconnects, fairness and existing radio/protocol/discovery behavior; build Heltec firmware.
-- [ ] Run a fresh physical OTA health trial with this correctly based image and verify fast STATUS/rapid ON/OFF synchronization in HA. The earlier wrong-baseline trial failed; its cause is unconfirmed without device logs.
+The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain on `feature/aht30-environment`.
 
-
-`main` is the maintained Heltec bridge implementation. The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain separate on `feature/aht30-environment`.
-
-This branch targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
+The firmware targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
 433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
 No external peripherals or battery are required. The onboard OLED shows a
 five-entry human-readable LoRa log; the user LED stays off.
@@ -36,12 +20,9 @@ link freshness back to Home Assistant. MQTT topics and the gate packet format
 remain compatible with the XIAO implementation on `XIAO-Bridge`. The Heltec implementation replaces
 the XIAO/Ra-02 build with one Heltec build; there is no 915 MHz build yet.
 
-## AC relay support on this branch
+## AC relay support
 
-`feature/lora-relay-ac` adds the first **v1.1 AC relay board at fixed address 0x15**
-alongside the existing gate. Stable deployed Heltec software remains on `main`;
-this branch has not been flashed. See [the full entity and command walkthrough,
-recorded quiz choices, and bench checklist](docs/relay-ac.md).
+The deployed Heltec serves the driveway gate and the first **v1.1 AC relay board at fixed address 0x15**. See the [entity and command walkthrough, recorded quiz choices, and bench checklist](docs/relay-ac.md).
 
 Home Assistant discovers a separate **LoRa AC Relay 15** device with ten entities:
 Relay 1, Relay 2, Refresh status, Link, Last seen age, RSSI, SNR, Received packets,
@@ -58,7 +39,7 @@ Radio settings keep 430 MHz and hardware payload CRC OFF, matching the gate.
 - [x] Add first-node binary protocol, MQTT command routing, confirmed output state,
       independent freshness, and HA device discovery.
 - [x] Build Nano and full network-enabled Heltec targets and run native tests.
-- [ ] Verify physical relay/RF/MQTT/HA behavior and gate coexistence before merging.
+- [x] Verify Relay 15 status and rapid ON/OFF in Home Assistant and confirm gate open/close on the same bridge (2026-11-26).
 - [ ] Evaluate bounded retries and/or a dedicated ACK/NACK protocol. **No automatic
       retries are enabled now**; existing state replies provide confirmation only.
 - [ ] Populate and implement/calibrate the relay TMP36/A1 firmware later, then
@@ -119,7 +100,7 @@ flashed or actuated while preparing this port. Rolling-code security remains def
 - [x] Add five-line OLED RX/TX log with three-minute idle timeout and traffic wake; keep user LED off.
 - [x] Keep MQTT command validation, expiring queue, no retries and telemetry topics.
 - [x] Add driver simulations for packet/error/timeout behavior.
-- [ ] Verify on the actual 433 MHz Heltec board and gate radio.
+- [x] Verify integration with the installed 433-band Heltec and gate radio (2026-11-26).
 - [ ] Test USB-only boot, network reconnect, RF loss and extended uptime.
 
 ## Project TODO
@@ -153,7 +134,7 @@ gate firmware; the board's band name does not specify its exact operating freque
 - [x] Map OPEN/CLOSE/TOGGLE/STATUS MQTT commands to gate LoRa packets.
 - [x] Add manual Home Assistant package with inferred state, battery history and low-battery/link warnings.
 - [x] Add automatic Home Assistant device discovery with stable IDs, startup/reconnect refresh and per-entity availability.
-- [ ] Verify discovery against the actual Home Assistant/MQTT installation.
+- [x] Verify separate gate, bridge and relay discovery in the installed Home Assistant instance (2026-11-26).
 - [x] Add updated gate firmware with hourly health/status and battery telemetry.
 - [ ] Confirm battery thresholds/calibration and verify the gate target build and hardware.
 - [x] Add command validation, retained-delivery rejection, volatile expiring commands and no motion retries; broker/publisher configuration and bench testing remain.
@@ -163,7 +144,8 @@ gate firmware; the board's band name does not specify its exact operating freque
 ### Much later
 
 - [x] Add signed bridge application OTA with two slots and failed-update rollback.
-- [ ] Verify OTA slot changes and rollback on the Heltec bench unit.
+- [x] Observe a successful signed OTA slot change and an earlier failed trial returning to its previous slot on the installed Heltec (2026-11-26).
+- [ ] Run the controlled OTA failure scenarios from the bench guide.
 - [ ] Evaluate optional rolling-code security: authenticated LoRa commands with persistent counters to reject replayed packets. Requires coordinated bridge and gate firmware changes; defer until basic bridge operation is working.
 
 ## Historical custom hardware designs
