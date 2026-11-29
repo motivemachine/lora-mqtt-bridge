@@ -2,11 +2,22 @@
 
 ## Deployed Heltec release
 
-The field-verified bridge is [heltec-ota-2026-11-26](http://localhost:3000/cale/LoRa-MQTT-Bridge/releases/tag/heltec-ota-2026-11-26), built from `ca57379`. The release contains the exact application image installed over signed OTA. The bridge passed its health trial on 2026-11-26. Home Assistant reported all 26 enabled MQTT entities available after the gate's health telemetry arrived. Rapid relay ON/OFF and gate open/close worked on the installed system.
+The deployed bridge uses the **433 MHz hardware version of the Heltec WiFi LoRa
+32 V3** (ESP32-S3 + SX1262). The `heltec_v3_433` build transmits at **430 MHz**
+to match the deployed gate and relay radios. The hardware band and the configured
+channel are separate settings.
+
+For a **915 MHz** or other regional band, use a Heltec board and antenna rated
+for that band. Create a matching PlatformIO environment and set
+`LORA_FREQUENCY_HZ` in [`platformio.ini`](platformio.ini). The gate, relay, and
+any other LoRa peers must use the same frequency and compatible radio settings.
+The 433 MHz configuration is the one verified in the field.
+
+The field-verified bridge is `heltec-ota-2026-11-26`, built from `ca57379`. The release contains the exact application image installed over signed OTA. The bridge passed its health trial on 2026-11-26. Home Assistant reported all 26 enabled MQTT entities available after the gate's health telemetry arrived. Rapid relay ON/OFF and gate open/close worked on the installed system.
 
 Use `main` for maintained Heltec firmware. The release tag identifies the running code, while `main` also carries deployment documentation. The separate Driveway Gate device, the gate and bridge activity feeds, and Relay 15 are part of the deployed release. See [MQTT diagnosis and field verification](docs/mqtt-state-backlog.md) and the [OTA and recovery guide](docs/bridge-ota.md).
 
-The original XIAO ESP32-C6/Ra-02 implementation is preserved on [`XIAO-Bridge`](http://localhost:3000/cale/LoRa-MQTT-Bridge/src/branch/XIAO-Bridge). The AHT30 environmental telemetry additions remain on `feature/aht30-environment`.
+The original XIAO ESP32-C6/Ra-02 implementation and custom PCB work are preserved on `XIAO-Bridge` for reference. The custom PCB is on hold. The AHT30 environmental telemetry additions remain on `feature/aht30-environment`.
 
 The firmware targets the **Heltec WiFi LoRa 32 V3, ESP32-S3 + SX1262**, in its
 433 MHz hardware version. It is a standalone USB-powered MQTT/LoRa bridge.
